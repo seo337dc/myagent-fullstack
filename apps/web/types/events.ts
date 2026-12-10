@@ -1,0 +1,10 @@
+import type { Block } from "./blocks";
+
+// SSE 이벤트 6종 (API 명세 A3)
+export type ChatEvent =
+  | { event: "tool_start"; data: { id: string; name: string; input_summary: string } }
+  | { event: "tool_result"; data: { id: string; status: "success" | "error"; summary: string } }
+  | { event: "text_delta"; data: { block_index: number; text: string } }
+  | { event: "block"; data: { block_index: number; block: Block } }
+  | { event: "done"; data: { message_id: string; status: "complete" | "stopped" | "partial" } }
+  | { event: "error"; data: { code: string; message: string; retryable: boolean } };
