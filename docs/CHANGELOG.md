@@ -16,3 +16,12 @@
 - design/step3-api-spec-v1: API 명세 (A1~A7, SSE 6종 상세, 오류 코드, 블록 스키마, 2단계 자리)
 - Page v1.3: API 명세 섹션 추가 (엔드포인트, 시퀀스 SVG, SSE, 오류)
 - apps/web: Step 4-1 S1 채팅 UI 코드 (Next.js 15, mock-api로 A2·A3·A4 흉내, next build 통과)
+- apps/api: Step 4-2 FastAPI 뼈대 (A1~A4, 메모리 저장소 + 가짜 LLM, 에이전트 루프 최대 10회, respond 블록 검증, 멈춤·연결 끊김 처리, pytest 10개 통과) + 루트 Makefile
+- apps/api: Step 4-3 Postgres 연결 (SQLAlchemy 2.0 async, Alembic 0001, PostgresMessageRepository, /health DB 체크, 연결 끊김 저장 shield) + docker-compose(pgvector) + Makefile db/migrate/test-db
+- design/step2-db-schema-v2.dbml: tool_calls에 call_id·seq·summary, 메시지 인덱스에 id 추가
+- apps/api: Step 4-4 실제 LLM 어댑터 (OpenAI·Anthropic, LLM_PROVIDER, 키 없으면 가짜), 시스템 프롬프트, pytest 30개 통과
+- design/step4-backend-v1: 4-2~4-4 구현 기록 (구조도, 결정과 이유, 테스트)
+- apps/api: Step 4-5 F3 자동 기억 (임베딩 OpenAI/가짜, MemoryRepository 메모리·Postgres(pgvector), 답변 뒤 추출 Rule/LLM, memory_write·memory_search 실제, 대화 프롬프트 주입, A5~A7)
+- apps/web: Step 4-6 S2 /memory 화면 (필터 칩·의미 검색·편집·삭제 모달, useMemories 훅, mock-api A5~A7, 사이드바 링크)
+- apps/api: Step 4-7 web_search(Tavily/가짜)·web_fetch(SSRF 차단) + links 블록 URL 검증, pytest 53개 / apps/web: types/api.gen.ts 생성, next build 통과
+- design/step4-mvp-complete-v1: 4-5~4-7 기록 (기억 흐름, S2 화면, 웹 도구, 결정과 이유)

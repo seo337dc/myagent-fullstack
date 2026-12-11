@@ -1,4 +1,4 @@
-import type { ApiError, MessagesPage } from "@/types/api";
+import type { ApiError, MemoriesPage, Memory, MemoryCategory, MemoryUpdate, MessagesPage } from "@/types/api";
 
 // 비어 있으면 Next 안의 가짜 서버 사용
 export const API_URL = process.env.NEXT_PUBLIC_API_URL || "/mock-api";
@@ -34,4 +34,32 @@ export async function stopMessage(messageId: string): Promise<void> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ message_id: messageId }),
   });
+}
+
+// A5: category 필터, q 의미 검색, before 커서
+export async function getMemories(params: { category?: MemoryCategory | null; q?: string; before?: string | null }): Promise<MemoriesPage> {
+  const qs = new URLSearchParams({ limit: "50" });
+  if (params.category) qs.set("category", params.category);
+  if (params.q) qs.set("q", params.q);
+  if (params.before) qs.set("before", params.before);
+  const res = await fetch(`${API_URL}/memories?${qs}`);
+  if (!res.ok) throw await toApiError(res);
+  return res.json();
+}
+
+// A6
+export async function updateMemory(id: string, body: MemoryUpdate): Promise<Memory> {
+  const res = await fetch(`${API_URL}/memories/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw await toApiError(res);
+  return res.json();
+}
+
+// A7
+export async function deleteMemory(id: string): Promise<void> {
+  const res = await fetch(`${API_URL}/memories/${id}`, { method: "DELETE" });
+  if (!res.ok) throw await toApiError(res);
 }

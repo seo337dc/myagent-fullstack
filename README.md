@@ -16,15 +16,17 @@
 - 단일 대화 스레드
 - 자동 기억
 - 도구 호출
-- 리치 블록 (text / table / summary)
+- 리치 블록 (text / table / summary / links)
+- 웹 검색·페이지 읽기 (Tavily, 키 없으면 가짜 결과)
 
 ## 폴더 구조
 
 ```
 myagent/
 ├── apps/
-│   ├── web/        # Next.js 프론트엔드 (S1 채팅 화면 + mock-api)
-│   └── api/        # FastAPI 백엔드 (예정)
+│   ├── web/        # Next.js 프론트엔드 (S1 채팅, S2 기억 + mock-api)
+│   └── api/        # FastAPI 백엔드 (에이전트 루프, 기억, 도구)
+├── infra/          # 테스트 DB 초기화 SQL
 └── docs/           # 기능 명세, 설계 문서, 프롬프트, 변경 기록
 ```
 
@@ -64,3 +66,13 @@ pnpm dev
 ### 기타
 - [개발 프롬프트 v2 (현재 기준)](docs/prompts/dev-prompt-v2.md) · [v1](docs/prompts/dev-prompt-v1.md)
 - [변경 기록](docs/CHANGELOG.md)
+
+## 실행
+
+```bash
+cp apps/api/.env.example apps/api/.env   # LLM_PROVIDER, OPENAI_API_KEY, TAVILY_API_KEY
+make db && make migrate                  # Postgres + pgvector (docker-compose)
+make api                                 # :8000
+make web                                 # :3000
+make test                                # pytest
+```

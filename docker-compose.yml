@@ -1,0 +1,19 @@
+# 개발용 DB: PostgreSQL 16 + pgvector
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: myagent
+      POSTGRES_PASSWORD: myagent
+      POSTGRES_DB: myagent
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U myagent"]
+      interval: 3s
+      retries: 10
+volumes:
+  pgdata:

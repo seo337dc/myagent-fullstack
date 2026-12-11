@@ -1,0 +1,75 @@
+"""가짜 LLM: 키워드로 시나리오를 고른다 (프론트 mocks/scenarios.ts 와 같은 키워드).
+
+진짜 LLM처럼 "도구 호출 → 결과 보고 → respond(blocks)" 순서를 따르므로,
+에이전트 루프(loop.py)는 진짜 LLM으로 바꿔도 그대로 쓴다.
+  날씨 → web_search → 텍스트+표 | 링크/검색 → web_search → 텍스트+링크 | 요약 → 텍스트+요약카드 | 기억 → memory_search → 텍스트
+  시간 → get_current_time → 텍스트 | 실패 → web_search(실패) → 사과 텍스트
+  에러 → LLM 오류 | 반복 → 도구만 계속 호출(최대 반복 초과 확인) | 그 외 → 따라 말하기
+"""
+import re
+import uuid
+
+from app.llm.base import ChatMessage, LLMError, LLMResponse, ToolCall, ToolSpec
+
+
+def _call(name: str, **input) -> LLMResponse:
+    return LLMResponse(tool_calls=[ToolCall(id=f"call_{uuid.uuid4().hex[:8]}", name=name, input=input)])
+
+
+def _respond(*blocks: dict) -> LLMResponse:
+    return _call("respond", blocks=list(blocks))
+
+
+class FakeLLM:
+    async def complete(self, messages: list[ChatMessage], tools: list[ToolSpec]) -> LLMResponse:
+        last_user = max(i for i, m in enumerate(messages) if m["role"] == "user")
+        text = messages[last_user].get("content", "")
+        results = [m for m in messages[last_user + 1 :] if m["role"] == "tool"]
+        last = results[-1] if results else None
+
+        if "에러" in text:
+            raise LLMError("LLM_UNAVAILABLE", "AI 응답을 받지 못했어요. 다시 시도해 주세요.")
+        if "반복" in text:
+            return _call("get_current_time")
+        if "날씨" in text:
+            if not last:
+                return _call("web_search", query="서울 이번 주말 날씨")
+            return _respond(
+                {"type": "text", "text": "토요일은 맑고, 일요일은 오후에 비 소식이 있어요. 나들이는 토요일이 좋겠어요."},
+                {"type": "table", "title": "서울 주말 날씨", "columns": ["요일", "날씨", "기온"],
+                 "rows": [["토", "맑음", "3° / 11°"], ["일", "흐리고 비", "5° / 9°"]]},
+            )
+        if ("링크" in text or "검색" in text) and "기억" not in text:
+            if not last:
+                return _call("web_search", query=re.sub(r"\s*(링크|검색)(해\s*줘|해줘|좀)?\s*", " ", text).strip() or text)
+            urls = re.findall(r"URL: (\S+)", last["content"])[:3]
+            titles = re.findall(r"\[\d+\] (.+)", last["content"])
+            if not urls:
+                return _respond({"type": "text", "text": "검색 결과가 없어요."})
+            return _respond(
+                {"type": "text", "text": f"찾은 페이지 {len(urls)}개예요."},
+                {"type": "links", "items": [{"url": u, "label": t} for u, t in zip(urls, titles, strict=False)]},
+            )
+        if "실패" in text:
+            if not last:
+                return _call("web_search", query="실패 테스트")
+            return _respond({"type": "text", "text": "검색이 실패해서 정확한 정보를 못 가져왔어요. 잠시 뒤 다시 물어봐 주세요."})
+        if "기억해" in text:
+            content = re.sub(r"\s*기억해\s*(줘|주세요|둬)?[.!:]?\s*", " ", text).strip(" :,.") or text
+            if not last:
+                return _call("memory_write", category="preference", content=content)
+            return _respond({"type": "text", "text": f"기억해 둘게요. \"{content}\""})
+        if "기억" in text:
+            if not last:
+                return _call("memory_search", query=text)
+            return _respond({"type": "text", "text": f"기억에서 찾았어요. {last['content']}"})
+        if "시간" in text or "몇 시" in text:
+            if not last:
+                return _call("get_current_time")
+            return _respond({"type": "text", "text": f"지금은 {last['content']}이에요."})
+        if "요약" in text:
+            return _respond(
+                {"type": "text", "text": "핵심만 정리했어요."},
+                {"type": "summary", "title": "요약", "markdown": "## 요점\n- 첫째, 작게 시작하기\n- 둘째, 하나씩 검증하기\n- 셋째, 기록 남기기"},
+            )
+        return _respond({"type": "text", "text": f"(가짜 LLM) \"{text}\"라고 하셨네요. 실제 LLM은 .env에 키를 넣으면 연결돼요."})
