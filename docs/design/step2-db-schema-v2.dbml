@@ -1,0 +1,82 @@
+// Hark 클론 DB 스키마 v2 (MVP) — v1 대비: tool_calls에 call_id·seq·summary 추가, 부분 인덱스는 Alembic 0001에서 생성 — dbdiagram.io용 DBML
+
+Table users {
+  id uuid [pk]
+  name text
+  timezone text [default: 'Asia/Seoul']
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Table conversations {
+  id uuid [pk]
+  user_id uuid [not null, ref: > users.id]
+  type text [not null, note: 'main | project']
+  title text
+  summary text [note: 'F1-05 긴 대화 압축 요약']
+  summary_until_message_id uuid
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    user_id [unique, name: 'uq_main_conversation', note: "실제는 부분 인덱스 WHERE type = 'main' (Alembic 0001)"]
+  }
+}
+
+Table messages {
+  id uuid [pk]
+  conversation_id uuid [not null, ref: > conversations.id]
+  role text [not null, note: 'user | assistant']
+  blocks jsonb [not null, note: 'F5 블록 배열']
+  plain_text text [note: 'LLM·검색용 평문']
+  status text [not null, default: 'complete', note: 'streaming | complete | stopped | error']
+  token_count int
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (conversation_id, created_at, id) [name: 'ix_messages_conv_created', note: 'v2: 커서 정렬용 id 포함']
+  }
+}
+
+Table tool_calls {
+  id uuid [pk]
+  message_id uuid [not null, ref: > messages.id]
+  call_id text [not null, note: 'v2: LLM이 준 도구 호출 id (SSE tool_start.id)']
+  seq int [not null, default: 0, note: 'v2: 호출 순서']
+  name text [not null]
+  input jsonb
+  output jsonb
+  summary text [note: 'v2: 진행 카드 한 줄']
+  status text [not null, note: 'running | success | error']
+  error text
+  duration_ms int
+  started_at timestamptz [not null, default: `now()`]
+  finished_at timestamptz
+
+  indexes {
+    message_id
+  }
+}
+
+Table memories {
+  id uuid [pk]
+  user_id uuid [not null, ref: > users.id]
+  category text [not null, note: 'profile | preference | person | ongoing']
+  content text [not null]
+  embedding "vector(1536)" [note: 'HNSW vector_cosine_ops 인덱스는 마이그레이션에서 생성']
+  source text [not null, default: 'auto', note: 'auto | tool | manual']
+  source_message_id uuid [ref: > messages.id, note: 'ON DELETE SET NULL']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (user_id, category)
+  }
+}
+
+TableGroup mvp {
+  users
+  conversations
+  messages
+  tool_calls
+  memories
+}

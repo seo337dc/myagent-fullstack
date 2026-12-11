@@ -13,3 +13,11 @@ __pycache__/
 
 # OS
 .DS_Store
+
+# Python test cache
+.pytest_cache/
+*.tsbuildinfo
+
+# Hark 작업 폴더
+.hark/
+work/

@@ -27,3 +27,26 @@ export type MessagesPage = {
 };
 
 export type ApiError = { error: { code: string; message: string } };
+
+// ---------- F3 기억 (A5~A7) ----------
+export type MemoryCategory = "profile" | "preference" | "person" | "ongoing";
+
+export type Memory = {
+  id: string;
+  category: MemoryCategory;
+  content: string;
+  source: "auto" | "tool" | "manual";
+  score: number | null; // q 검색일 때만
+  created_at: string;
+  updated_at: string;
+};
+
+// A5 GET /memories
+export type MemoriesPage = {
+  items: Memory[];
+  counts: Record<MemoryCategory, number>;
+  next_cursor: string | null;
+};
+
+// A6 PATCH /memories/{id}
+export type MemoryUpdate = { content?: string; category?: MemoryCategory };
