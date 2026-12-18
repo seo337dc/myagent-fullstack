@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from app.agent.context import build_messages
+from app.agent.summary import compress_history
 from app.agent.loop import PendingApproval, run_agent
 from app.config import Settings
 from app.errors import ApiError
@@ -30,7 +31,7 @@ from app.services.project_service import ProjectService, Thread
 from app.services.stream_registry import StreamRegistry
 from app.tools.registry import ToolRegistry
 
-HISTORY_LIMIT = 20  # LLM에 넘길 최근 메시지 수 (긴 대화 요약 F1-05는 나중에)
+HISTORY_LIMIT = 200  # 요약 대상까지 읽어 올 최대 메시지 수 (넘길 양은 history_char_budget이 정함)
 
 
 # ---------- 커서: base64("created_at|id") ----------
@@ -121,8 +122,9 @@ class ChatService:
                 skills = await self.skills.relevant(text)
             except Exception:
                 skills = []  # 스킬 검색이 실패해도 대화는 계속
-        llm_history = build_messages([*_to_llm(history), {"role": "user", "content": text}], memories,
-                                     project=thread.project, skills=skills)
+        summary, recent = compress_history(_to_llm(history), self.settings.history_char_budget)
+        llm_history = build_messages([*recent, {"role": "user", "content": text}], memories,
+                                     project=thread.project, skills=skills, summary=summary)
         return StartedStream(user.id, bot.id, self._events(bot, llm_history, stop, text, user.id, conv))
 
     async def _events(self, bot: Message, history: list[ChatMessage], stop: asyncio.Event,

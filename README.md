@@ -44,10 +44,11 @@ pnpm dev
 - [x] DB 스키마
 - [x] API 명세
 - [x] S1 채팅 UI (mock)
-- [ ] FastAPI 뼈대
-- [ ] 에이전트 루프
-- [ ] 기억
-- [ ] 기억 화면 (S2)
+- [x] FastAPI 뼈대
+- [x] 에이전트 루프
+- [x] 기억 · 기억 화면 (S2)
+- [x] 2단계: 프로젝트, 승인 카드, 예약 작업, 스킬, 긴 대화 요약 (PR #2, 머지 대기)
+- [ ] F7 계정 연동 (설계만, OAuth 키 필요)
 
 ## 문서
 
@@ -62,6 +63,7 @@ pnpm dev
 - [와이어프레임](docs/design/wireframes-v1.md)
 - [DB 스키마](docs/design/step2-db-schema-v1.md) · [DBML](docs/design/step2-db-schema-v1.dbml)
 - [API 명세](docs/design/step3-api-spec-v1.md)
+- [2단계 완료 기록 (F2·F6·F8·F9·F1-05, F7 설계)](docs/design/stage2-complete-v1.md)
 
 ### 기타
 - [개발 프롬프트 v2 (현재 기준)](docs/prompts/dev-prompt-v2.md) · [v1](docs/prompts/dev-prompt-v1.md)

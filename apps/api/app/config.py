@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     skill_max: int = 2  # 한 질문에 붙일 스킬 최대 개수
     memory_auto_extract: bool = True  # 답변 후 자동 추출 (FC2)  # 페이지네이션 확인용 과거 메시지 34개
 
+    # 긴 대화 요약 (F1-05): 이 글자 수를 넘으면 오래된 메시지를 요약으로 접는다 (≈ 토큰 ×2~3)
+    history_char_budget: int = 12000
+
     # 예약 작업 (F8): 서버가 켜진 동안 tick마다 시각이 된 작업을 실행
     scheduler_enabled: bool = True
     scheduler_tick_seconds: float = 20.0
