@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { API_URL, stopMessage, toApiError } from "@/lib/api";
+import { API_URL, decideApproval, stopMessage, toApiError } from "@/lib/api";
 import { readSSE } from "@/lib/sse";
 import type { Message } from "@/types/api";
-import type { Block } from "@/types/blocks";
+import type { ApprovalStatus, Block } from "@/types/blocks";
 import type { ChatEvent } from "@/types/events";
 
 type StreamError = { code: string; message: string; retryable: boolean; text: string };
@@ -19,6 +19,8 @@ export function useChatStream(projectId?: string | null) {
   const [error, setError] = useState<StreamError | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const assistantIdRef = useRef<string | null>(null);
+  // F6: 이번 세션에서 내린 결정 (과거 메시지의 카드도 즉시 처리됨으로 보이게)
+  const [decisions, setDecisions] = useState<Record<string, ApprovalStatus>>({});
 
   const patchAssistant = (id: string, fn: (m: Message) => Message) =>
     setLive((prev) => prev.map((m) => (m.id === id ? fn(m) : m)));
@@ -85,6 +87,47 @@ export function useChatStream(projectId?: string | null) {
     [isStreaming, projectId],
   );
 
+  // F6: 승인/거절 → 새 답변 스트림으로 이어서 받기
+  const decide = useCallback(
+    async (approvalId: string, decision: "approve" | "reject") => {
+      if (isStreaming) return;
+      setError(null);
+      setIsStreaming(true);
+      const controller = new AbortController();
+      abortRef.current = controller;
+      const tmpId = `tmp-a-${crypto.randomUUID()}`;
+      let assistantId = tmpId;
+      try {
+        const res = await decideApproval(approvalId, decision, controller.signal);
+        setDecisions((d) => ({ ...d, [approvalId]: decision === "approve" ? "approved" : "rejected" }));
+        const realId = res.headers.get("X-Message-Id") ?? tmpId;
+        assistantId = realId;
+        assistantIdRef.current = realId;
+        setLive((prev) => [
+          ...prev,
+          { id: realId, role: "assistant", blocks: [], status: "streaming", tool_calls: [], created_at: new Date().toISOString() },
+        ]);
+        for await (const ev of readSSE(res.body!)) {
+          applyEvent(ev, assistantId, patchAssistant, (e) => setError({ ...e, text: "" }));
+        }
+      } catch (e) {
+        if ((e as Error).name === "AbortError") {
+          patchAssistant(assistantId, (m) => ({ ...m, status: "stopped" }));
+        } else {
+          const err = e as { code?: string; message?: string };
+          patchAssistant(assistantId, (m) => ({ ...m, status: "error" }));
+          // 이미 처리된 요청(409)은 다시 시도해도 같으니 retry 불가
+          setError({ code: err.code ?? "NETWORK_ERROR", message: err.message ?? "연결이 끊겼어요.", retryable: false, text: "" });
+        }
+      } finally {
+        setIsStreaming(false);
+        abortRef.current = null;
+        assistantIdRef.current = null;
+      }
+    },
+    [isStreaming],
+  );
+
   // F1-06: 서버에 중단 요청(A4) + 내 연결도 끊기
   const stop = useCallback(async () => {
     const id = assistantIdRef.current;
@@ -96,7 +139,7 @@ export function useChatStream(projectId?: string | null) {
     if (error) send(error.text);
   }, [error, send]);
 
-  return { live, isStreaming, error, send, stop, retry };
+  return { live, isStreaming, error, send, stop, retry, decide, decisions };
 }
 
 function applyEvent(
@@ -130,6 +173,13 @@ function applyEvent(
       patch(id, (m) => {
         const blocks: Block[] = [...m.blocks];
         blocks[ev.data.block_index] = ev.data.block; // block_index 순서 보장
+        return { ...m, blocks };
+      });
+      break;
+    case "approval_request":
+      patch(id, (m) => {
+        const blocks: Block[] = [...m.blocks];
+        blocks[ev.data.block_index] = ev.data.block;
         return { ...m, blocks };
       });
       break;

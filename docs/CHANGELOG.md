@@ -1,6 +1,7 @@
 # 변경 기록
 
 ## 2026-12-18 (2단계)
+- S2-4 F6 승인 카드 FE: ApprovalCard, useChatStream.decide, approval_request 이벤트, mock-api/approvals (docs/design/stage2-s2-4-approval-fe-v1.md)
 - plan/stage2-autopilot-v1: 2단계 오토파일럿 계획 S2-1~S2-8
 - design/stage2-s2-1-projects-v1: F2 프로젝트 BE 설계 (projects 테이블, API 9개, 지침 주입, 보관·삭제 규칙)
 - apps/api: S2-1 F2 프로젝트 BE (Alembic 0002 projects, ProjectRepository InMemory/Postgres, ProjectService, /api/projects CRUD + messages + stream, chat API에 project_id, 프로젝트 지침 시스템 프롬프트 주입, InMemory 메시지 저장소 대화별 분리). pytest 69개(메모리 38 + Postgres 31)

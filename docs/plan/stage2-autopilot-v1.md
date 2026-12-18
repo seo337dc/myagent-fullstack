@@ -17,7 +17,8 @@
   - 결과(2026-12-18 10:20 실행): pnpm build 통과(/projects/[id], mock-api/projects 추가), mock-api curl 확인, pytest 69 그대로. 메모 design/stage2-s2-2-projects-fe-v1.md
 - [x] S2-3 F6 승인 카드 BE: 도구에 requires_approval, approvals 테이블, SSE 이벤트 approval_request, POST /api/approvals/{id} (approve/reject) 후 루프 재개, 예시 도구 send_email(가짜 발송), 테스트
   - 결과(2026-12-18 10:55 실행): pytest 79 통과(메모리+Postgres, 승인 테스트 5×2), Alembic 0003 up/down 확인. 메모 design/stage2-s2-3-approval-be-v1.md
-- [ ] S2-4 F6 승인 카드 FE: ApprovalCard(승인/거절, 처리 후 상태 표시), useChatStream에 이벤트 추가, mock 시나리오
+- [x] S2-4 F6 승인 카드 FE: ApprovalCard(승인/거절, 처리 후 상태 표시), useChatStream에 이벤트 추가, mock 시나리오
+  - 결과(2026-12-18 11:20 실행): pnpm build 통과, mock-api curl로 approval_request → 승인 SSE → 재승인 409 확인. BE 변경 없음(pytest 79 유지). 메모 design/stage2-s2-4-approval-fe-v1.md
 - [ ] S2-5 F8 예약 작업 BE: scheduled_tasks·task_runs 테이블, asyncio 스케줄러(once/interval/daily), CRUD API, schedule_create 도구, 실행 결과를 대상 스레드에 메시지로 저장, 테스트(시간 주입)
 - [ ] S2-6 F8 예약 작업 FE: /tasks 화면(목록·일시정지·삭제·최근 실행), mock-api
 - [ ] S2-7 F9 스킬 BE+FE: skills 테이블, CRUD API, 질문과 임베딩 유사도로 관련 스킬 자동 로드(프롬프트 주입), skill_save 도구, /skills 화면
@@ -32,3 +33,4 @@
 - S2-2: FE는 /chat/*?project_id 경로를 사용(기존 훅에 인자 하나), 프로젝트 전환은 key={id} remount.
 - S2-2: types/api.gen.ts는 app.openapi()를 파일로 뽑아 생성(서버 띄울 필요 없음).
 - S2-3: 멈춘 스트림은 정상 종료(done), 재개는 새 스트림·새 메시지. 대화 상태는 approvals.context(JSONB). ApprovalBlock은 저장용 블록에만(LLM 스펙 제외).
+- S2-4: 카드 상태 = 서버 status + 세션 decisions override, 진행 중 답변이 있으면 버튼 잠금.

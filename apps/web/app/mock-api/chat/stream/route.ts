@@ -63,6 +63,15 @@ export async function POST(req: Request) {
             const idx = blockIndex++;
             aMsg.blocks[idx] = step.block;
             send("block", { block_index: idx, block: step.block });
+          } else if (step.kind === "approval") {
+            await sleep(200);
+            const idx = blockIndex++;
+            const approvalId = crypto.randomUUID();
+            const block = { type: "approval" as const, approval_id: approvalId, tool: step.tool, summary: step.summary, details: step.details, status: "pending" as const };
+            aMsg.blocks[idx] = block;
+            store.approvals[approvalId] = { messageId: aMsg.id, thread, summary: step.summary, status: "pending" };
+            send("approval_request", { block_index: idx, block });
+            break; // 여기서 멈추고 정상 종료(done). 재개는 POST /approvals/{id}
           } else if (step.kind === "error") {
             aMsg.status = "error";
             send("error", { code: step.code, message: step.message, retryable: true });

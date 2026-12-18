@@ -79,7 +79,7 @@ export function ChatView({ projectId = null, title = "메인 대화", headerRigh
             <p className="mt-20 whitespace-pre-line text-center text-neutral-400">{emptyHint ?? "무엇이든 물어보세요."}</p>
           )}
           {messages.map((m) => (
-            <MessageItem key={m.id} message={m} />
+            <MessageItem key={m.id} message={m} approval={{ decisions: chat.decisions, busy: chat.isStreaming, onDecide: chat.decide }} />
           ))}
           {chat.error && (
             <div className="flex items-center gap-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">

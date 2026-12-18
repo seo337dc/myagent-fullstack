@@ -95,3 +95,16 @@ export async function deleteProject(id: string): Promise<void> {
   const res = await fetch(`${API_URL}/projects/${id}`, { method: "DELETE" });
   if (!res.ok) throw await toApiError(res);
 }
+
+// ---------- F6 승인 ----------
+// 승인/거절 → 이어지는 답변 SSE (Response 그대로 돌려줌: 헤더 X-Message-Id + body 스트림)
+export async function decideApproval(id: string, decision: "approve" | "reject", signal?: AbortSignal): Promise<Response> {
+  const res = await fetch(`${API_URL}/approvals/${id}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ decision }),
+    signal,
+  });
+  if (!res.ok || !res.body) throw await toApiError(res);
+  return res;
+}

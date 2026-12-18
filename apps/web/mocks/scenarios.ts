@@ -5,9 +5,16 @@ export type Step =
   | { kind: "tool"; name: string; input: string; result: string; ms: number; fail?: boolean }
   | { kind: "text"; text: string }
   | { kind: "block"; block: Block }
+  | { kind: "approval"; tool: string; summary: string; details: Record<string, string> }
   | { kind: "error"; code: string; message: string };
 
 export function pickScenario(text: string): Step[] {
+  if (text.includes("메일")) {
+    return [
+      { kind: "text", text: "메일을 쓸 준비가 됐어요. 보내기 전에 확인해 주세요." },
+      { kind: "approval", tool: "send_email", summary: "hello@example.com 에게 메일 보내기", details: { "받는 사람": "hello@example.com", "제목": "안녕하세요", "본문": "가짜 서버에서 만든 메일이에요." } },
+    ];
+  }
   if (text.includes("날씨")) {
     return [
       { kind: "tool", name: "web_search", input: "서울 주말 날씨", result: "검색 완료 (5건)", ms: 1200 },
@@ -40,7 +47,7 @@ export function pickScenario(text: string): Step[] {
   return [
     {
       kind: "text",
-      text: `"${text}"라고 하셨네요. 지금은 가짜 서버라 정해진 답만 해요. **날씨**, **요약**, **기억**, **실패**, **에러**가 들어간 문장을 보내 보세요.`,
+      text: `"${text}"라고 하셨네요. 지금은 가짜 서버라 정해진 답만 해요. **날씨**, **메일**, **요약**, **기억**, **실패**, **에러**가 들어간 문장을 보내 보세요.`,
     },
   ];
 }
