@@ -26,6 +26,20 @@ export type MessagesPage = {
   next_cursor: string | null;
 };
 
+// ---------- F2 프로젝트 ----------
+export type Project = {
+  id: string;
+  name: string;
+  instructions: string; // 이 프로젝트에서만 쓰는 지침 (시스템 프롬프트에 붙음)
+  archived: boolean;
+  conversation_id: string;
+  created_at: string;
+  updated_at: string;
+};
+export type ProjectList = { items: Project[] }; // updated_at 최신순
+export type ProjectCreate = { name: string; instructions?: string };
+export type ProjectUpdate = { name?: string; instructions?: string; archived?: boolean };
+
 export type ApiError = { error: { code: string; message: string } };
 
 // ---------- F3 기억 (A5~A7) ----------

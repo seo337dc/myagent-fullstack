@@ -13,7 +13,7 @@ type StreamError = { code: string; message: string; retryable: boolean; text: st
  * 이번 세션에 보낸 메시지(낙관적 user + 스트리밍 assistant)를 관리.
  * 과거 메시지는 useMessages(A2)가 담당하고, 화면에서 [...과거, ...live]로 합친다.
  */
-export function useChatStream() {
+export function useChatStream(projectId?: string | null) {
   const [live, setLive] = useState<Message[]>([]);
   const [isStreaming, setIsStreaming] = useState(false);
   const [error, setError] = useState<StreamError | null>(null);
@@ -47,7 +47,7 @@ export function useChatStream() {
         const res = await fetch(`${API_URL}/chat/stream`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: trimmed, client_id: clientId }),
+          body: JSON.stringify({ text: trimmed, client_id: clientId, project_id: projectId ?? undefined }),
           signal: controller.signal,
         });
         if (!res.ok || !res.body) throw await toApiError(res);
@@ -82,7 +82,7 @@ export function useChatStream() {
         assistantIdRef.current = null;
       }
     },
-    [isStreaming],
+    [isStreaming, projectId],
   );
 
   // F1-06: 서버에 중단 요청(A4) + 내 연결도 끊기

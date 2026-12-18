@@ -4,6 +4,8 @@
 - plan/stage2-autopilot-v1: 2단계 오토파일럿 계획 S2-1~S2-8
 - design/stage2-s2-1-projects-v1: F2 프로젝트 BE 설계 (projects 테이블, API 9개, 지침 주입, 보관·삭제 규칙)
 - apps/api: S2-1 F2 프로젝트 BE (Alembic 0002 projects, ProjectRepository InMemory/Postgres, ProjectService, /api/projects CRUD + messages + stream, chat API에 project_id, 프로젝트 지침 시스템 프롬프트 주입, InMemory 메시지 저장소 대화별 분리). pytest 69개(메모리 38 + Postgres 31)
+- design/stage2-s2-2-projects-fe-v1: F2 프로젝트 FE 메모
+- apps/web: S2-2 F2 프로젝트 FE (사이드바 목록·생성, /projects/[id] ChatView 재사용, 설정 패널 이름·지침·보관·삭제, useProjects, mock-api/projects, api.gen.ts 재생성). pnpm build 통과
 
 ## 2026-12-10
 - prompts/dev-prompt-v1: Next.js 단일 구조 (폐기)

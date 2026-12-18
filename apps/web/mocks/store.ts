@@ -1,7 +1,14 @@
 // 가짜 서버 메모리 저장소 (FastAPI 붙이면 삭제). 서버 재시작 시 초기화.
-import type { Message } from "@/types/api";
+import type { Message, Project } from "@/types/api";
 
-type Store = { conversationId: string; messages: Message[]; streaming: Set<string>; stopped: Set<string> };
+type Store = {
+  conversationId: string;
+  messages: Message[]; // 메인 대화
+  projects: Project[]; // F2
+  threads: Record<string, Message[]>; // 프로젝트 id → 그 프로젝트의 대화
+  streaming: Set<string>;
+  stopped: Set<string>;
+};
 
 const g = globalThis as unknown as { __mockStore?: Store };
 
@@ -20,9 +27,19 @@ function seed(): Message[] {
 export const store: Store = (g.__mockStore ??= {
   conversationId: crypto.randomUUID(),
   messages: seed(),
+  projects: [],
+  threads: {},
   streaming: new Set(),
   stopped: new Set(),
 });
 
 export const errorJson = (status: number, code: string, message: string) =>
   Response.json({ error: { code, message } }, { status });
+
+// F2: project_id → 그 대화의 메시지 배열 (없으면 메인). 모르는 프로젝트면 null
+export function threadOf(projectId: string | null | undefined): Message[] | null {
+  if (!projectId) return store.messages;
+  return store.projects.some((p) => p.id === projectId) ? (store.threads[projectId] ??= []) : null;
+}
+
+export const projectNotFound = () => errorJson(404, "PROJECT_NOT_FOUND", "프로젝트를 찾을 수 없어요.");

@@ -1,4 +1,4 @@
-import type { ApiError, MemoriesPage, Memory, MemoryCategory, MemoryUpdate, MessagesPage } from "@/types/api";
+import type { ApiError, MemoriesPage, Memory, MemoryCategory, MemoryUpdate, MessagesPage, Project, ProjectCreate, ProjectList, ProjectUpdate } from "@/types/api";
 
 // 비어 있으면 Next 안의 가짜 서버 사용
 export const API_URL = process.env.NEXT_PUBLIC_API_URL || "/mock-api";
@@ -18,10 +18,11 @@ export async function toApiError(res: Response): Promise<ApiRequestError> {
   }
 }
 
-// A2
-export async function getMessages(before?: string | null, limit = 30): Promise<MessagesPage> {
+// A2 (projectId가 있으면 그 프로젝트의 대화)
+export async function getMessages(before?: string | null, limit = 30, projectId?: string | null): Promise<MessagesPage> {
   const qs = new URLSearchParams({ limit: String(limit) });
   if (before) qs.set("before", before);
+  if (projectId) qs.set("project_id", projectId);
   const res = await fetch(`${API_URL}/chat/messages?${qs}`);
   if (!res.ok) throw await toApiError(res);
   return res.json();
@@ -61,5 +62,36 @@ export async function updateMemory(id: string, body: MemoryUpdate): Promise<Memo
 // A7
 export async function deleteMemory(id: string): Promise<void> {
   const res = await fetch(`${API_URL}/memories/${id}`, { method: "DELETE" });
+  if (!res.ok) throw await toApiError(res);
+}
+
+// ---------- F2 프로젝트 ----------
+async function json<T>(res: Response): Promise<T> {
+  if (!res.ok) throw await toApiError(res);
+  return res.json();
+}
+
+export async function getProjects(includeArchived = false): Promise<ProjectList> {
+  return json(await fetch(`${API_URL}/projects?include_archived=${includeArchived}`));
+}
+
+export async function getProject(id: string): Promise<Project> {
+  return json(await fetch(`${API_URL}/projects/${id}`));
+}
+
+export async function createProject(body: ProjectCreate): Promise<Project> {
+  return json(await fetch(`${API_URL}/projects`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  }));
+}
+
+export async function updateProject(id: string, body: ProjectUpdate): Promise<Project> {
+  return json(await fetch(`${API_URL}/projects/${id}`, {
+    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  }));
+}
+
+export async function deleteProject(id: string): Promise<void> {
+  const res = await fetch(`${API_URL}/projects/${id}`, { method: "DELETE" });
   if (!res.ok) throw await toApiError(res);
 }

@@ -4,10 +4,11 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { getMessages } from "@/lib/api";
 
 // A2: 처음 30개 + 위로 스크롤 시 before=next_cursor (F1-01, F1-04)
-export function useMessages() {
+// projectId가 없으면 메인 대화. 대화마다 캐시가 따로 (queryKey에 포함)
+export function useMessages(projectId?: string | null) {
   const query = useInfiniteQuery({
-    queryKey: ["chat", "messages"],
-    queryFn: ({ pageParam }) => getMessages(pageParam),
+    queryKey: ["chat", "messages", projectId ?? "main"],
+    queryFn: ({ pageParam }) => getMessages(pageParam, 30, projectId),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.next_cursor,
     staleTime: Infinity,
