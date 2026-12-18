@@ -115,3 +115,21 @@ class ProjectRow(Base):
     updated_at: Mapped[datetime] = _now()
 
     __table_args__ = (Index("ix_projects_user_updated", "user_id", "updated_at"),)
+
+
+class ApprovalRow(Base):
+    """F6 승인 요청 (Alembic 0003). context = 멈춘 시점의 LLM 대화(JSON) → 승인 뒤 이어서 실행."""
+    __tablename__ = "approvals"
+    id: Mapped[uuid.UUID] = _pk()
+    conversation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"), nullable=False)
+    message_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("messages.id", ondelete="CASCADE"), nullable=False)
+    tool_call_id: Mapped[str] = mapped_column(Text, nullable=False)
+    tool: Mapped[str] = mapped_column(Text, nullable=False)
+    input: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    summary: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="pending")  # pending|approved|rejected
+    context: Mapped[list] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = _now()
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (Index("ix_approvals_status_created", "status", "created_at"),)

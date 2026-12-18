@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.schemas.blocks import Block
+from app.schemas.blocks import StoredBlock
 
 MessageStatus = Literal["streaming", "complete", "stopped", "error"]
 
@@ -20,7 +20,7 @@ class ToolCallSummary(BaseModel):
 class Message(BaseModel):
     id: str
     role: Literal["user", "assistant"]
-    blocks: list[Block] = []
+    blocks: list[StoredBlock] = []
     status: MessageStatus
     tool_calls: list[ToolCallSummary] = []
     created_at: datetime

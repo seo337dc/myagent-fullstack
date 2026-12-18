@@ -14,13 +14,15 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from app.agent.context import build_messages
-from app.agent.loop import run_agent
+from app.agent.loop import PendingApproval, run_agent
 from app.config import Settings
 from app.errors import ApiError
 from app.llm.base import ChatMessage, LLMClient
 from app.repositories.message_repo import Cursor, MessageRepository
-from app.schemas.blocks import TableBlock, TextBlock
-from app.schemas.events import BlockEvent, Done, ErrorEvent, TextDelta, ToolResult, ToolStart, to_sse
+from app.repositories.approval_repo import ApprovalRepository
+from app.schemas.approvals import Approval, ApprovalStatus, dump_context, load_context
+from app.schemas.blocks import ApprovalBlock, TableBlock, TextBlock
+from app.schemas.events import AgentEvent, ApprovalRequest, BlockEvent, Done, ErrorEvent, TextDelta, ToolResult, ToolStart, to_sse
 from app.schemas.messages import Message, MessagesPage, StopResponse, ToolCallSummary
 from app.services.memory_service import MemoryService
 from app.services.project_service import ProjectService, Thread
@@ -53,10 +55,11 @@ class StartedStream:
 class ChatService:
     def __init__(self, repo: MessageRepository, llm: LLMClient, tools: ToolRegistry,
                  streams: StreamRegistry, settings: Settings, memory: MemoryService | None = None,
-                 projects: ProjectService | None = None):
+                 projects: ProjectService | None = None, approvals: ApprovalRepository | None = None):
         self.repo, self.llm, self.tools, self.streams, self.settings = repo, llm, tools, streams, settings
         self.memory = memory
         self.projects = projects
+        self.approvals = approvals
         self.background: set[asyncio.Task] = set()  # 답변 뒤 기억 추출 작업 (테스트에서 기다릴 수 있게)
 
     # ---------- A2 ----------
@@ -111,20 +114,28 @@ class ChatService:
                 memories = []  # 기억 검색이 실패해도 대화는 계속
         llm_history = build_messages([*_to_llm(history), {"role": "user", "content": text}], memories,
                                      project=thread.project)
-        return StartedStream(user.id, bot.id, self._events(bot, llm_history, stop, text, user.id))
+        return StartedStream(user.id, bot.id, self._events(bot, llm_history, stop, text, user.id, conv))
 
     async def _events(self, bot: Message, history: list[ChatMessage], stop: asyncio.Event,
-                      user_text: str = "", user_id: str | None = None) -> AsyncIterator[str]:
+                      user_text: str = "", user_id: str | None = None, conv: str = "",
+                      pre: list[AgentEvent] | None = None) -> AsyncIterator[str]:
         tool_started: dict[str, float] = {}
         failed = False
         try:
             yield ": ping\n\n"  # 프록시가 연결을 바로 열도록 주석 한 줄
+            for evt in pre or []:  # 승인 뒤 재개: 방금 실행한 도구의 진행 이벤트를 먼저 보낸다
+                _apply(bot, evt, tool_started)
+                await self.repo.update(bot)
+                yield to_sse(evt)
             async for evt in run_agent(
                 history, self.llm, self.tools, stop,
                 max_iterations=self.settings.max_agent_iterations,
                 stream_delay=self.settings.fake_stream_delay,
             ):
-                _apply(bot, evt, tool_started)
+                if isinstance(evt, PendingApproval):  # F6: 승인 카드를 보내고 이 스트림은 정상 종료
+                    evt = await self._request_approval(bot, conv, evt)
+                else:
+                    _apply(bot, evt, tool_started)
                 if isinstance(evt, ErrorEvent):
                     failed = True
                     bot.status = "error"
@@ -151,6 +162,63 @@ class ChatService:
             yield to_sse(ErrorEvent(code="INTERNAL_ERROR", message="서버 오류가 발생했어요.", retryable=True))
         finally:
             self.streams.finish(bot.id)
+
+    # ---------- F6 승인 ----------
+    async def _request_approval(self, bot: Message, conv: str, p: PendingApproval) -> ApprovalRequest:
+        if self.approvals is None:
+            raise RuntimeError("approvals repository not configured")
+        a = await self.approvals.add(conversation_id=conv, message_id=bot.id, tool_call_id=p.call.id,
+                                     tool=p.call.name, input=p.call.input, summary=p.input_summary,
+                                     context=dump_context(p.context))
+        details = {k: str(v) for k, v in p.call.input.items()}
+        block = ApprovalBlock(approval_id=a.id, tool=a.tool, summary=a.summary, details=details)
+        bot.blocks.append(block)
+        return ApprovalRequest(block_index=len(bot.blocks) - 1, block=block)
+
+    async def list_approvals(self, status: ApprovalStatus | None = None) -> list[Approval]:
+        return await self.approvals.list(status) if self.approvals else []
+
+    async def get_approval(self, approval_id: str) -> Approval:
+        a = await self.approvals.get(approval_id) if self.approvals else None
+        if not a:
+            raise ApiError(404, "APPROVAL_NOT_FOUND", "승인 요청을 찾을 수 없어요.")
+        return a
+
+    async def decide_approval(self, approval_id: str, decision: str) -> StartedStream:
+        """승인/거절 → 승인이면 도구 실행 → 결과(또는 거절)를 LLM에게 알리고 새 답변 스트림으로 이어간다."""
+        a = await self.get_approval(approval_id)
+        if a.status != "pending":
+            raise ApiError(409, "APPROVAL_ALREADY_DECIDED", "이미 처리된 요청이에요.")
+        if self.streams.busy():
+            raise ApiError(409, "STREAM_IN_PROGRESS", "답변이 끝난 뒤 처리해 주세요.")
+        status: ApprovalStatus = "approved" if decision == "approve" else "rejected"
+        if not await self.approvals.decide(a.id, status):
+            raise ApiError(409, "APPROVAL_ALREADY_DECIDED", "이미 처리된 요청이에요.")
+
+        orig = await self.repo.get(a.message_id)  # 카드 상태 갱신 (새로고침해도 처리됨으로 보이게)
+        if orig:
+            for b in orig.blocks:
+                if isinstance(b, ApprovalBlock) and b.approval_id == a.id:
+                    b.status = status
+            await self.repo.update(orig)
+
+        pre: list[AgentEvent] = []
+        context = load_context(a.context)
+        if status == "approved":
+            pre.append(ToolStart(id=a.tool_call_id, name=a.tool, input_summary=a.summary))
+            ok, out = await self.tools.run(a.tool, a.input)
+            pre.append(ToolResult(id=a.tool_call_id, status="success" if ok else "error", summary=out.summary))
+            content, is_error = out.content, not ok
+        else:
+            content, is_error = "사용자가 거절했어요. 실행하지 않았어요.", False
+        context.append({"role": "tool", "tool_call_id": a.tool_call_id, "name": a.tool,
+                        "content": content, "is_error": is_error})
+
+        bot = Message(id=str(uuid.uuid4()), role="assistant", blocks=[], status="streaming",
+                      created_at=datetime.now(UTC))
+        await self.repo.add(a.conversation_id, bot)
+        stop = self.streams.start(bot.id)
+        return StartedStream(a.message_id, bot.id, self._events(bot, context, stop, conv=a.conversation_id, pre=pre))
 
     def _extract_later(self, user_text: str, user_id: str | None) -> None:
         """FC2: 답변이 끝난 뒤 뒤에서(background) 기억 추출. 사용자는 기다리지 않는다."""

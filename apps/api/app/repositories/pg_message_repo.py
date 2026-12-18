@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from app.db.models import Conversation, MessageRow, ToolCallRow
 from app.repositories.pg_common import ensure_user_id
 from app.repositories.message_repo import Cursor
-from app.schemas.blocks import BlockList, TextBlock
+from app.schemas.blocks import StoredBlockList, TextBlock
 from app.schemas.messages import Message, ToolCallSummary
 
 
@@ -132,6 +132,6 @@ class PostgresMessageRepository:
                     id=t.call_id, name=t.name, status=t.status, summary=t.summary or "", duration_ms=t.duration_ms,
                 ))
         return [Message(
-            id=str(r.id), role=r.role, blocks=BlockList.validate_python(r.blocks), status=r.status,
+            id=str(r.id), role=r.role, blocks=StoredBlockList.validate_python(r.blocks), status=r.status,
             tool_calls=calls.get(r.id, []), created_at=r.created_at,
         ) for r in rows]

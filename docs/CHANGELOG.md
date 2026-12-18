@@ -32,3 +32,4 @@
 - apps/web: Step 4-6 S2 /memory 화면 (필터 칩·의미 검색·편집·삭제 모달, useMemories 훅, mock-api A5~A7, 사이드바 링크)
 - apps/api: Step 4-7 web_search(Tavily/가짜)·web_fetch(SSRF 차단) + links 블록 URL 검증, pytest 53개 / apps/web: types/api.gen.ts 생성, next build 통과
 - design/step4-mvp-complete-v1: 4-5~4-7 기록 (기억 흐름, S2 화면, 웹 도구, 결정과 이유)
+- apps/api: S2-3 F6 승인 카드 BE (approvals 테이블 Alembic 0003, requires_approval 도구, SSE approval_request, GET/POST /api/approvals, send_email 가짜 발송, pytest 79개) / design/stage2-s2-3-approval-be-v1

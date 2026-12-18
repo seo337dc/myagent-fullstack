@@ -10,10 +10,21 @@ import asyncio
 from collections.abc import AsyncIterator
 
 from app.agent.respond import RESPOND, RESPOND_SPEC, find_urls, parse_blocks
-from app.llm.base import ChatMessage, LLMClient, LLMError
+from dataclasses import dataclass
+
+from app.llm.base import ChatMessage, LLMClient, LLMError, ToolCall
 from app.schemas.blocks import Block, TextBlock
 from app.schemas.events import AgentEvent, BlockEvent, ErrorEvent, TextDelta, ToolResult, ToolStart
 from app.tools.registry import ToolRegistry
+
+
+@dataclass
+class PendingApproval:
+    """루프가 멈췄다는 내부 신호 (SSE로 나가지 않음). 서비스가 승인 요청을 저장하고 카드를 보낸다.
+    context = 멈춘 시점의 LLM 대화 (마지막이 이 도구 호출) → 승인 뒤 결과를 붙여 이어서 실행."""
+    call: ToolCall
+    input_summary: str
+    context: list[ChatMessage]
 
 
 async def run_agent(
@@ -24,7 +35,7 @@ async def run_agent(
     *,
     max_iterations: int = 10,
     stream_delay: float = 0.0,
-) -> AsyncIterator[AgentEvent]:
+) -> AsyncIterator[AgentEvent | PendingApproval]:
     messages = list(history)
     specs = [*tools.specs(), RESPOND_SPEC]
     # 링크로 써도 되는 URL: 사용자 말 + 도구 결과에 나온 것
@@ -60,6 +71,13 @@ async def run_agent(
             messages.append({"role": "assistant", "tool_calls": [final]})
             messages.append({"role": "tool", "tool_call_id": final.id, "name": RESPOND, "content": err, "is_error": True})
             continue
+
+        # 2.5) 사람 승인이 필요한 도구 → 그 호출 하나만 남기고 멈춘다 (F6)
+        gated = next((c for c in resp.tool_calls if tools.requires_approval(c.name)), None)
+        if gated:
+            messages.append({"role": "assistant", "tool_calls": [gated]})
+            yield PendingApproval(gated, tools.summarize(gated.name, gated.input), messages)
+            return
 
         # 3) 일반 도구 호출 → 실행 → 결과를 대화에 붙이고 다시 LLM
         messages.append({"role": "assistant", "tool_calls": resp.tool_calls})

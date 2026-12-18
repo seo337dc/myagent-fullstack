@@ -50,6 +50,14 @@ class FakeLLM:
                 {"type": "text", "text": f"찾은 페이지 {len(urls)}개예요."},
                 {"type": "links", "items": [{"url": u, "label": t} for u, t in zip(urls, titles, strict=False)]},
             )
+        if "메일" in text and "보내" in text:
+            if not last:
+                m = re.search(r"[\w.+-]+@[\w-]+\.[\w.]+", text)
+                return _call("send_email", to=m.group(0) if m else "friend@example.com",
+                             subject="안녕하세요", body="MyAgent가 대신 보낸 인사 메일이에요.")
+            if "거절" in last["content"]:
+                return _respond({"type": "text", "text": "알겠어요, 메일은 보내지 않았어요."})
+            return _respond({"type": "text", "text": "메일을 보냈어요. (가짜 발송이라 실제로 나가지는 않아요.)"})
         if "실패" in text:
             if not last:
                 return _call("web_search", query="실패 테스트")

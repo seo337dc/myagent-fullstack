@@ -30,6 +30,12 @@ class FetchInput(BaseModel):
     url: str = Field(pattern=r"^https?://", description="열어 볼 페이지 주소 (http/https)")
 
 
+class SendEmailInput(BaseModel):
+    to: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$", description="받는 사람 이메일")
+    subject: str = Field(min_length=1, max_length=200, description="제목")
+    body: str = Field(min_length=1, max_length=5000, description="본문")
+
+
 class MemoryWriteInput(BaseModel):
     category: Literal["profile", "preference", "person", "ongoing"] = Field(
         description="profile=사용자 정보, preference=취향, person=주변 사람, ongoing=진행 중인 일")
@@ -39,6 +45,7 @@ class MemoryWriteInput(BaseModel):
 def build_registry(memory: "MemoryService | None" = None, searcher: WebSearcher | None = None,
                    fetcher: Callable[[str], Awaitable[tuple[str, str]]] = fetch_page) -> ToolRegistry:
     reg = ToolRegistry()
+    reg.outbox = []  # type: ignore[attr-defined]  # 가짜 발송함 (실제 메일 연동은 F7, OAuth 키 필요)
     searcher = searcher or FakeSearcher()
 
     @reg.tool("get_current_time", "현재 한국 시각을 알려준다.", NoInput, lambda _: "현재 시각 확인")
@@ -67,6 +74,12 @@ def build_registry(memory: "MemoryService | None" = None, searcher: WebSearcher 
         except FetchError as e:
             raise ToolFailed(str(e)) from e
         return ToolOutput(f"제목: {title}\nURL: {a.url}\n\n{text}", f"{len(text):,}자 읽음")
+
+    @reg.tool("send_email", "이메일을 보낸다. 사용자가 승인해야 실제로 실행된다 (지금은 가짜 발송).", SendEmailInput,
+              lambda a: f"{a.to}에게 '{a.subject}' 메일", requires_approval=True)
+    async def send_email(a: SendEmailInput) -> ToolOutput:
+        reg.outbox.append({"to": a.to, "subject": a.subject, "body": a.body})  # type: ignore[attr-defined]
+        return ToolOutput(f"{a.to}에게 메일을 보냈다(가짜 발송).", f"{a.to}에게 보냄")
 
     if memory is not None:
         @reg.tool("memory_search", "사용자에 대해 기억한 내용을 의미로 찾는다.", SearchInput, lambda _: "기억 찾는 중")

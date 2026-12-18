@@ -18,8 +18,10 @@ from app.llm.factory import build_llm
 from app.llm.fake import FakeLLM
 from app.memory.embedder import build_embedder
 from app.memory.extractor import LLMExtractor, RuleExtractor
+from app.repositories.approval_repo import InMemoryApprovalRepository
 from app.repositories.memory_repo import InMemoryMemoryRepository
 from app.repositories.message_repo import InMemoryMessageRepository
+from app.repositories.pg_approval_repo import PostgresApprovalRepository
 from app.repositories.pg_memory_repo import PostgresMemoryRepository
 from app.repositories.pg_message_repo import PostgresMessageRepository
 from app.repositories.pg_project_repo import PostgresProjectRepository
@@ -45,16 +47,18 @@ def build_services(settings: Settings, engine: AsyncEngine | None = None) -> Ser
         msg_repo = PostgresMessageRepository(sessions, seed=settings.seed_messages)
         mem_repo = PostgresMemoryRepository(sessions)
         proj_repo = PostgresProjectRepository(sessions)
+        appr_repo = PostgresApprovalRepository(sessions)
     else:
         msg_repo = InMemoryMessageRepository(seed=settings.seed_messages)
         mem_repo = InMemoryMemoryRepository()
         proj_repo = InMemoryProjectRepository()
+        appr_repo = InMemoryApprovalRepository()
     projects = ProjectService(proj_repo, msg_repo)
     llm = build_llm(settings)
     extractor = RuleExtractor() if isinstance(llm, FakeLLM) else LLMExtractor(llm)
     memory = MemoryService(mem_repo, build_embedder(settings), extractor, settings)
     chat = ChatService(repo=msg_repo, llm=llm, tools=build_registry(memory, build_searcher(settings)), streams=StreamRegistry(),
-                       settings=settings, memory=memory, projects=projects)
+                       settings=settings, memory=memory, projects=projects, approvals=appr_repo)
     return Services(chat=chat, memory=memory, projects=projects)
 
 
