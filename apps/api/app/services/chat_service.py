@@ -22,7 +22,7 @@ from app.llm.base import ChatMessage, LLMClient
 from app.repositories.message_repo import Cursor, MessageRepository
 from app.repositories.approval_repo import ApprovalRepository
 from app.schemas.approvals import Approval, ApprovalStatus, dump_context, load_context
-from app.schemas.blocks import ApprovalBlock, TableBlock, TextBlock
+from app.schemas.blocks import ApprovalBlock, PageBlock, TableBlock, TextBlock
 from app.schemas.events import AgentEvent, ApprovalRequest, BlockEvent, Done, ErrorEvent, TextDelta, ToolResult, ToolStart, to_sse
 from app.schemas.messages import Message, MessagesPage, StopResponse, ToolCallSummary
 from app.services.memory_service import MemoryService
@@ -290,6 +290,8 @@ def _to_llm(history: list[Message]) -> list[ChatMessage]:
                 parts.append(b.text)
             elif isinstance(b, TableBlock):
                 parts.append(f"[표: {b.title}]")
+            elif isinstance(b, PageBlock):
+                parts.append(f"[페이지: {b.title} {b.url}]")
             else:
                 parts.append(f"[{b.type}]")
         if parts:

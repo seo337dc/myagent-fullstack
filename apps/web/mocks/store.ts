@@ -58,3 +58,9 @@ import type { Skill } from "@/types/api";
 const sg = globalThis as unknown as { __mockSkills?: { skills: Skill[] } };
 export const skillStore: { skills: Skill[] } = (sg.__mockSkills ??= { skills: [] });
 export const skillNotFound = () => errorJson(404, "NOT_FOUND", "스킬을 찾을 수 없어요.");
+
+// F12 페이지 (가짜 서버 메모리)
+import type { Page } from "@/types/api";
+const pg = globalThis as unknown as { __mockPages?: { pages: Page[] } };
+export const pageStore: { pages: Page[] } = (pg.__mockPages ??= { pages: [] });
+export const pageNotFound = () => errorJson(404, "NOT_FOUND", "페이지를 찾을 수 없어요.");

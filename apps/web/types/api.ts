@@ -122,3 +122,8 @@ export type Skill = {
 export type SkillList = { items: Skill[] };
 export type SkillCreate = { name: string; description: string; content: string };
 export type SkillUpdate = Partial<SkillCreate> & { enabled?: boolean };
+
+// ---------- F12 페이지 ----------
+export type PageSummary = { id: string; title: string; url: string; created_at: string; updated_at: string };
+export type Page = PageSummary & { html: string }; // 서버가 위험한 태그를 정리한 HTML
+export type PageList = { items: PageSummary[] };

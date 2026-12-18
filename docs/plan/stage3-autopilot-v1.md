@@ -1,0 +1,23 @@
+# 3단계 오토파일럿 계획 (V1)
+
+2026-12-18 사용자 요청("질문하지 말고 18:15까지 계속")의 남은 시간에 3단계(F10·F11·F12)를 진행.
+기준: docs/product/functional-spec-v1.md, feature-map-v1.md. 브랜치 `feat/stage3` (feat/stage2 9352489에서 분기, PR #2 머지 전이라), draft PR base=feat/stage2.
+
+## 진행 규칙
+- 한 번 실행에 체크 안 된 첫 단계 하나: 설계 메모(docs/design/stage3-s3-N-*-v1.md) → 코드 → pytest(메모리+Postgres) → pnpm build → 체크 + 결과 한 줄 → 커밋·푸시.
+- 질문하지 않음. 갈리는 선택은 기본값 + "결정 기록"에 이유.
+- 사용자만 줄 수 있는 값은 가짜 구현 + .env.example.
+- 18:00 이후 시작한 실행은 진행 중인 단계만 커밋·푸시하고 끝.
+
+## 단계
+- [x] S3-1 F12 페이지 생성 BE+FE: pages 테이블(Alembic 0006), page_create 도구(LLM이 제목+HTML 생성), 저장 시 위험 태그 정리, GET /api/pages, /p/[id] 화면(sandbox iframe), 채팅에 page 블록 카드, 테스트
+  - 결과(2026-12-18 15:37 실행): pytest 117 통과(메모리+Postgres, 페이지 테스트 5), Alembic 0006 up/down 확인, pnpm build 통과(/p, /p/[id], mock-api/pages). 메모 design/stage3-s3-1-pages-v1.md
+- [ ] S3-2 F11 Home 패널 BE+FE: panels 테이블(0007), 패널 생성/삭제/갱신 주기, 2단계 스케줄러 재사용해 주기마다 에이전트로 값 갱신, panel_create 도구, /home 화면(카드 그리드), 테스트
+- [ ] S3-3 F10 브라우저 에이전트: 설계 문서 + 최소 골격(BrowserDriver 인터페이스, FakeBrowserDriver, browser_task 도구, 진행 스크린샷 SSE 이벤트 자리, 결제 단계는 F6 승인으로), 실제 Playwright는 선택 설치로 문서화, 테스트
+- [ ] S3-4 마무리: F6 승인 24시간 만료 보완(명세 항목), README·gen-types·docs/design/stage3-complete-v1.md, CHANGELOG
+
+## 결정 기록
+- S3-1: 페이지 카드(PageBlock)는 LLM이 respond로 쓰지 않고, page_create 성공 시 서버가 답변 끝에 붙임(지어낸 page_id 방지). 범용 장치: ToolOutput.blocks → 루프가 최종 블록 뒤에 방출.
+- S3-1: HTML 정리는 표준 라이브러리 HTMLParser 기반 차단 목록(script·iframe·form·on* 등). 화면은 iframe sandbox=""(스크립트 불가) + /html 응답 CSP sandbox로 두 겹 방어. 페이지 안 JS(지도·차트)는 지원 안 함.
+- S3-1: 공유 링크는 단일 사용자 앱이라 인증 없이 /api/pages/{id}/html (UUID 추측 불가). 공개/비공개 전환은 이후 과제.
+- 샌드박스: /tmp가 초기화돼 micromamba(linux-aarch64)로 Postgres 17 + pgvector를 /tmp/pgenv에 다시 설치.

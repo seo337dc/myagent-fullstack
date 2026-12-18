@@ -3,7 +3,7 @@
 프론트로 치면: 라우트 테이블. 이름 → 실행 함수 + 입력 타입.
 """
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from pydantic import BaseModel, ValidationError
@@ -15,6 +15,7 @@ from app.llm.base import ToolSpec
 class ToolOutput:
     content: str  # LLM에게 돌려줄 결과
     summary: str  # 화면 진행 카드에 보일 한 줄 ("5건 찾음")
+    blocks: list[Any] = field(default_factory=list)  # 답변 끝에 서버가 붙일 카드 (F12 PageBlock 등)
 
 
 class ToolFailed(Exception):

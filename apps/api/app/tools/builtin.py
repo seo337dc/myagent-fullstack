@@ -17,6 +17,7 @@ from app.web.search import FakeSearcher, SearchError, WebSearcher
 if TYPE_CHECKING:
     from app.services.memory_service import MemoryService
     from app.services.skill_service import SkillService
+    from app.services.page_service import PageService
     from app.services.task_service import TaskService
 
 
@@ -57,6 +58,31 @@ class ScheduleCreateInput(BaseModel):
     run_at: str | None = Field(default=None, description="once일 때 실행 시각 (ISO 8601, 예: 2026-12-19T09:00:00+09:00)")
     interval_minutes: int | None = Field(default=None, ge=1, description="interval일 때 분 간격")
     daily_time: str | None = Field(default=None, description="daily일 때 한국 시각 HH:MM")
+
+
+class PageCreateInput(BaseModel):
+    title: str = Field(min_length=1, max_length=200, description="페이지 제목")
+    html: str = Field(min_length=1, max_length=200_000,
+                      description="완성된 HTML 문서 (<style>로 꾸미기 가능, 스크립트는 지워짐). 여행 계획·정리 문서 등")
+
+
+def register_page_tool(reg: ToolRegistry, pages: "PageService") -> None:
+    """페이지 생성 도구 (F12). 성공하면 답변 끝에 페이지 카드(PageBlock)가 자동으로 붙는다."""
+    from app.errors import ApiError
+    from app.schemas.blocks import PageBlock
+    from app.schemas.pages import PageCreate
+
+    @reg.tool("page_create", "여행 계획·비교표·정리 문서처럼 길고 보기 좋게 만들 내용을 웹페이지로 만든다. "
+              "제목과 완성된 HTML을 넘기면 저장하고 링크를 돌려준다. 답변에 페이지 카드가 자동으로 붙는다.",
+              PageCreateInput, lambda a: f"페이지 만들기: {a.title}")
+    async def page_create(a: PageCreateInput) -> ToolOutput:
+        try:
+            p, removed = await pages.create(PageCreate(title=a.title, html=a.html))
+        except ApiError as e:
+            raise ToolFailed(e.message) from e
+        note = f" (위험한 태그·속성 {removed}개 정리)" if removed else ""
+        return ToolOutput(f"페이지를 만들었다: {p.title} → {p.url}{note}", f"페이지 생성됨{note}",
+                          blocks=[PageBlock(page_id=p.id, title=p.title, url=p.url)])
 
 
 def register_skill_tool(reg: ToolRegistry, skills: "SkillService") -> None:

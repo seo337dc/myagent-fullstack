@@ -72,6 +72,19 @@ class FakeLLM:
             if "거절" in last["content"]:
                 return _respond({"type": "text", "text": "알겠어요, 메일은 보내지 않았어요."})
             return _respond({"type": "text", "text": "메일을 보냈어요. (가짜 발송이라 실제로 나가지는 않아요.)"})
+        if "페이지" in text and ("만들" in text or "생성" in text):
+            if not last:
+                topic = re.sub(r"\s*(웹)?페이지(로|를)?\s*(만들어|생성해)\s*(줘|주세요)?[.!]?\s*", " ", text).strip() or "새 페이지"
+                html = (f"<!doctype html><html><head><meta charset='utf-8'><title>{topic}</title>"
+                        "<style>body{font-family:sans-serif;max-width:720px;margin:2rem auto;padding:0 1rem}"
+                        "h1{font-size:1.6rem}li{margin:.3rem 0}</style></head><body>"
+                        f"<h1>{topic}</h1><p>가짜 LLM이 만든 예시 페이지예요.</p>"
+                        "<ul><li>1일차: 도착, 숙소 체크인</li><li>2일차: 시내 구경</li><li>3일차: 출발</li></ul>"
+                        "<script>alert('지워져야 함')</script></body></html>")
+                return _call("page_create", title=topic[:200], html=html)
+            if last.get("is_error"):
+                return _respond({"type": "text", "text": f"페이지를 만들지 못했어요. {last['content']}"})
+            return _respond({"type": "text", "text": "페이지를 만들었어요. 아래 카드를 눌러 열어 보세요."})
         if "스킬로 저장" in text:
             name = re.sub(r"\s*스킬로 저장.*$", "", text).strip(" :,.") or "새 스킬"
             if not last:
