@@ -23,7 +23,8 @@
   - 결과(2026-12-18 12:21 실행): pytest 100 통과(메모리 50 + Postgres 50), Alembic 0004 upgrade/downgrade 확인. 메모 design/stage2-s2-5-tasks-be-v1.md
 - [x] S2-6 F8 예약 작업 FE: /tasks 화면(목록·일시정지·삭제·최근 실행), mock-api
   - 결과(2026-12-18 13:25 실행): pnpm build 통과(/tasks 포함), mock-api curl로 생성·검증오류·일시정지·지금 실행·기록·삭제 확인. BE 변경 없음(pytest 100 유지, 이번 실행은 Postgres 미기동). 메모 design/stage2-s2-6-tasks-fe-v1.md
-- [ ] S2-7 F9 스킬 BE+FE: skills 테이블, CRUD API, 질문과 임베딩 유사도로 관련 스킬 자동 로드(프롬프트 주입), skill_save 도구, /skills 화면
+- [x] S2-7 F9 스킬 BE+FE: skills 테이블, CRUD API, 질문과 임베딩 유사도로 관련 스킬 자동 로드(프롬프트 주입), skill_save 도구, /skills 화면
+  - 결과(2026-12-18 14:21 실행): pytest 108 통과(메모리 54 + Postgres 54), Alembic 0005 up/down 확인, pnpm build 통과(/skills, mock-api/skills). 메모 design/stage2-s2-7-skills-v1.md
 - [ ] S2-8 마무리: F1-05 긴 대화 요약(토큰 예산 초과 시 오래된 메시지 요약), F7 계정 연동은 설계 문서만(OAuth 키 필요), README·gen-types·docs/design/stage2-complete-v1.md, CHANGELOG
 
 ## 결정 기록
@@ -38,3 +39,4 @@
 - S2-4: 카드 상태 = 서버 status + 세션 decisions override, 진행 중 답변이 있으면 버튼 잠금.
 - S2-5: 밀린 실행은 1회만, 예약 실행 중 승인 필요 도구는 실행 안 하고 안내만, 예약 안에서 재예약 금지, 스케줄러는 단일 프로세스(tick 20초).
 - S2-6: 시각 입력은 서울 시간 고정, 실행 기록은 펼칠 때만 요청, 목록은 15초 polling.
+- S2-7: 스킬 임베딩은 이름+설명, 유사도 0.3·상위 2개 주입. test_tasks 가짜 시계는 실제 현재 시각 기준으로 변경(시간 의존 실패 수정). 샌드박스 /tmp가 초기화돼 Postgres를 다시 설치함.

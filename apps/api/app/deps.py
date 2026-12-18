@@ -26,14 +26,17 @@ from app.repositories.pg_memory_repo import PostgresMemoryRepository
 from app.repositories.pg_message_repo import PostgresMessageRepository
 from app.repositories.pg_project_repo import PostgresProjectRepository
 from app.repositories.pg_task_repo import PostgresTaskRepository
+from app.repositories.pg_skill_repo import PostgresSkillRepository
+from app.repositories.skill_repo import InMemorySkillRepository
 from app.repositories.task_repo import InMemoryTaskRepository
 from app.repositories.project_repo import InMemoryProjectRepository
 from app.services.chat_service import ChatService
 from app.services.memory_service import MemoryService
 from app.services.project_service import ProjectService
+from app.services.skill_service import SkillService
 from app.services.stream_registry import StreamRegistry
 from app.services.task_service import Scheduler, TaskService
-from app.tools.builtin import build_registry, register_schedule_tool
+from app.tools.builtin import build_registry, register_schedule_tool, register_skill_tool
 from app.web.search import build_searcher
 
 
@@ -43,6 +46,7 @@ class Services:
     memory: MemoryService
     projects: ProjectService
     tasks: TaskService
+    skills: SkillService
 
 
 def build_services(settings: Settings, engine: AsyncEngine | None = None) -> Services:
@@ -53,23 +57,28 @@ def build_services(settings: Settings, engine: AsyncEngine | None = None) -> Ser
         proj_repo = PostgresProjectRepository(sessions)
         appr_repo = PostgresApprovalRepository(sessions)
         task_repo = PostgresTaskRepository(sessions)
+        skill_repo = PostgresSkillRepository(sessions)
     else:
         msg_repo = InMemoryMessageRepository(seed=settings.seed_messages)
         mem_repo = InMemoryMemoryRepository()
         proj_repo = InMemoryProjectRepository()
         appr_repo = InMemoryApprovalRepository()
         task_repo = InMemoryTaskRepository()
+        skill_repo = InMemorySkillRepository()
     projects = ProjectService(proj_repo, msg_repo)
     projects.task_repo = task_repo
     llm = build_llm(settings)
     extractor = RuleExtractor() if isinstance(llm, FakeLLM) else LLMExtractor(llm)
-    memory = MemoryService(mem_repo, build_embedder(settings), extractor, settings)
+    embedder = build_embedder(settings)
+    memory = MemoryService(mem_repo, embedder, extractor, settings)
+    skills = SkillService(skill_repo, embedder, settings)
     registry = build_registry(memory, build_searcher(settings))
     chat = ChatService(repo=msg_repo, llm=llm, tools=registry, streams=StreamRegistry(),
-                       settings=settings, memory=memory, projects=projects, approvals=appr_repo)
+                       settings=settings, memory=memory, projects=projects, approvals=appr_repo, skills=skills)
     tasks = TaskService(task_repo, msg_repo, projects, llm, registry, settings, memory)
+    register_skill_tool(registry, skills)
     register_schedule_tool(registry, tasks)  # 도구 ↔ 서비스가 서로 필요해서 만든 뒤에 연결
-    return Services(chat=chat, memory=memory, projects=projects, tasks=tasks)
+    return Services(chat=chat, memory=memory, projects=projects, tasks=tasks, skills=skills)
 
 
 def build_chat_service(settings: Settings, engine: AsyncEngine | None = None) -> ChatService:
@@ -82,6 +91,7 @@ def attach(app: FastAPI, services: Services, engine: AsyncEngine | None) -> None
     app.state.memory_service = services.memory
     app.state.project_service = services.projects
     app.state.task_service = services.tasks
+    app.state.skill_service = services.skills
 
 
 async def init_state(app: FastAPI, settings: Settings) -> None:
@@ -119,3 +129,7 @@ def get_project_service(request: Request) -> ProjectService:
 
 def get_task_service(request: Request) -> TaskService:
     return request.app.state.task_service
+
+
+def get_skill_service(request: Request) -> SkillService:
+    return request.app.state.skill_service

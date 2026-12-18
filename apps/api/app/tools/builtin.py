@@ -16,6 +16,7 @@ from app.web.search import FakeSearcher, SearchError, WebSearcher
 
 if TYPE_CHECKING:
     from app.services.memory_service import MemoryService
+    from app.services.skill_service import SkillService
     from app.services.task_service import TaskService
 
 
@@ -43,6 +44,12 @@ class MemoryWriteInput(BaseModel):
     content: str = Field(min_length=1, max_length=1000, description="3인칭 한 문장")
 
 
+class SkillSaveInput(BaseModel):
+    name: str = Field(min_length=1, max_length=60, description="스킬 이름 (같은 이름이면 덮어씀)")
+    description: str = Field(min_length=1, max_length=300, description="언제 쓰는 스킬인지 한 문장")
+    content: str = Field(min_length=1, max_length=4000, description="따라야 할 방법 (단계·규칙)")
+
+
 class ScheduleCreateInput(BaseModel):
     name: str = Field(min_length=1, max_length=60, description="작업 이름")
     prompt: str = Field(min_length=1, max_length=2000, description="그 시각에 에이전트가 수행할 지시문")
@@ -50,6 +57,24 @@ class ScheduleCreateInput(BaseModel):
     run_at: str | None = Field(default=None, description="once일 때 실행 시각 (ISO 8601, 예: 2026-12-19T09:00:00+09:00)")
     interval_minutes: int | None = Field(default=None, ge=1, description="interval일 때 분 간격")
     daily_time: str | None = Field(default=None, description="daily일 때 한국 시각 HH:MM")
+
+
+def register_skill_tool(reg: ToolRegistry, skills: "SkillService") -> None:
+    """스킬 저장 도구 (F9). 사용자가 '이 방법을 기억해/스킬로 저장해'라고 할 때."""
+    from pydantic import ValidationError
+
+    from app.errors import ApiError
+    from app.schemas.skills import SkillCreate
+
+    @reg.tool("skill_save", "사용자가 가르친 작업 방법을 스킬로 저장한다. 비슷한 질문에서 자동으로 불러온다.",
+              SkillSaveInput, lambda a: f"스킬 저장: {a.name}")
+    async def skill_save(a: SkillSaveInput) -> ToolOutput:
+        try:
+            sk, created = await skills.save(SkillCreate(name=a.name, description=a.description, content=a.content))
+        except (ValidationError, ApiError) as e:
+            raise ToolFailed(f"스킬 저장 실패: {getattr(e, 'message', None) or e.errors()[0]['msg']}") from e
+        return ToolOutput(f"스킬 {'만들었다' if created else '갱신했다'}: {sk.name}",
+                          "스킬 저장됨" if created else "스킬 갱신됨")
 
 
 def register_schedule_tool(reg: ToolRegistry, tasks: "TaskService") -> None:

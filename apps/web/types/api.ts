@@ -107,3 +107,18 @@ export type TaskCreate = {
   project_id?: string | null;
 };
 export type TaskUpdate = { name?: string; prompt?: string; status?: "active" | "paused" };
+
+// ---------- F9 스킬 ----------
+export type Skill = {
+  id: string;
+  name: string;
+  description: string; // 언제 쓰는 스킬인지 (비슷한 질문에서 자동으로 불러옴)
+  content: string; // 따라야 할 방법
+  enabled: boolean;
+  score?: number | null;
+  created_at: string;
+  updated_at: string;
+};
+export type SkillList = { items: Skill[] };
+export type SkillCreate = { name: string; description: string; content: string };
+export type SkillUpdate = Partial<SkillCreate> & { enabled?: boolean };

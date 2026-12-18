@@ -52,3 +52,9 @@ type TaskStore = { tasks: ScheduledTask[]; runs: Record<string, TaskRun[]> };
 const tg = globalThis as unknown as { __mockTasks?: TaskStore };
 export const taskStore: TaskStore = (tg.__mockTasks ??= { tasks: [], runs: {} });
 export const taskNotFound = () => errorJson(404, "TASK_NOT_FOUND", "예약 작업을 찾을 수 없어요.");
+
+// F9 스킬 (가짜 서버 메모리)
+import type { Skill } from "@/types/api";
+const sg = globalThis as unknown as { __mockSkills?: { skills: Skill[] } };
+export const skillStore: { skills: Skill[] } = (sg.__mockSkills ??= { skills: [] });
+export const skillNotFound = () => errorJson(404, "NOT_FOUND", "스킬을 찾을 수 없어요.");

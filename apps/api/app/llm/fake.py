@@ -72,6 +72,11 @@ class FakeLLM:
             if "거절" in last["content"]:
                 return _respond({"type": "text", "text": "알겠어요, 메일은 보내지 않았어요."})
             return _respond({"type": "text", "text": "메일을 보냈어요. (가짜 발송이라 실제로 나가지는 않아요.)"})
+        if "스킬로 저장" in text:
+            name = re.sub(r"\s*스킬로 저장.*$", "", text).strip(" :,.") or "새 스킬"
+            if not last:
+                return _call("skill_save", name=name[:60], description=f"{name} 관련 요청", content=text)
+            return _respond({"type": "text", "text": f"스킬로 저장했어요. {last['content']}"})
         if "예약" in text or "마다" in text or "매일" in text or "뒤에" in text:
             if not last:
                 return _schedule_call(text)

@@ -10,7 +10,7 @@ T0 = datetime(2026, 12, 18, 3, 0, tzinfo=UTC)  # 12:00 KST
 
 class Clock:
     def __init__(self):
-        self.now = T0
+        self.now = datetime.now(UTC).replace(microsecond=0)  # 실제 현재 기준 (고정 시각이면 시간이 지나 메시지 순서가 뒤집힘)
 
     def __call__(self):
         return self.now

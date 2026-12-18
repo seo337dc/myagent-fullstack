@@ -1,4 +1,4 @@
-import type { ScheduledTask, TaskCreate, TaskList, TaskRun, TaskRunList, TaskUpdate, ApiError, MemoriesPage, Memory, MemoryCategory, MemoryUpdate, MessagesPage, Project, ProjectCreate, ProjectList, ProjectUpdate } from "@/types/api";
+import type { Skill, SkillCreate, SkillList, SkillUpdate, ScheduledTask, TaskCreate, TaskList, TaskRun, TaskRunList, TaskUpdate, ApiError, MemoriesPage, Memory, MemoryCategory, MemoryUpdate, MessagesPage, Project, ProjectCreate, ProjectList, ProjectUpdate } from "@/types/api";
 
 // 비어 있으면 Next 안의 가짜 서버 사용
 export const API_URL = process.env.NEXT_PUBLIC_API_URL || "/mock-api";
@@ -135,4 +135,22 @@ export async function runTaskNow(id: string): Promise<TaskRun> {
 
 export async function getTaskRuns(id: string): Promise<TaskRunList> {
   return json(await fetch(`${API_URL}/tasks/${id}/runs?limit=20`));
+}
+
+// ---------- F9 스킬 ----------
+export async function getSkills(): Promise<SkillList> {
+  return json(await fetch(`${API_URL}/skills`));
+}
+
+export async function createSkill(body: SkillCreate): Promise<Skill> {
+  return json(await fetch(`${API_URL}/skills`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(body) }));
+}
+
+export async function updateSkill(id: string, body: SkillUpdate): Promise<Skill> {
+  return json(await fetch(`${API_URL}/skills/${id}`, { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify(body) }));
+}
+
+export async function deleteSkill(id: string): Promise<void> {
+  const res = await fetch(`${API_URL}/skills/${id}`, { method: "DELETE" });
+  if (!res.ok) await json(res);
 }

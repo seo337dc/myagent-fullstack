@@ -20,6 +20,7 @@ export function Sidebar() {
       {link("/", "💬 대화")}
       {link("/memory", "🧠 기억")}
       {link("/tasks", "⏰ 예약 작업")}
+      {link("/skills", "🧩 스킬")}
       <div className="my-2 border-t border-neutral-100" />
       <ProjectList link={link} />
       <p className="mt-auto px-3 text-xs text-neutral-400">* 2단계</p>

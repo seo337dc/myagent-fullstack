@@ -25,6 +25,7 @@ from app.schemas.blocks import ApprovalBlock, TableBlock, TextBlock
 from app.schemas.events import AgentEvent, ApprovalRequest, BlockEvent, Done, ErrorEvent, TextDelta, ToolResult, ToolStart, to_sse
 from app.schemas.messages import Message, MessagesPage, StopResponse, ToolCallSummary
 from app.services.memory_service import MemoryService
+from app.services.skill_service import SkillService
 from app.services.project_service import ProjectService, Thread
 from app.services.stream_registry import StreamRegistry
 from app.tools.registry import ToolRegistry
@@ -55,11 +56,13 @@ class StartedStream:
 class ChatService:
     def __init__(self, repo: MessageRepository, llm: LLMClient, tools: ToolRegistry,
                  streams: StreamRegistry, settings: Settings, memory: MemoryService | None = None,
-                 projects: ProjectService | None = None, approvals: ApprovalRepository | None = None):
+                 projects: ProjectService | None = None, approvals: ApprovalRepository | None = None,
+                 skills: SkillService | None = None):
         self.repo, self.llm, self.tools, self.streams, self.settings = repo, llm, tools, streams, settings
         self.memory = memory
         self.projects = projects
         self.approvals = approvals
+        self.skills = skills
         self.background: set[asyncio.Task] = set()  # 답변 뒤 기억 추출 작업 (테스트에서 기다릴 수 있게)
 
     # ---------- A2 ----------
@@ -112,8 +115,14 @@ class ChatService:
                 memories = await self.memory.search(text, k=5)
             except Exception:
                 memories = []  # 기억 검색이 실패해도 대화는 계속
+        skills = []
+        if self.skills:
+            try:
+                skills = await self.skills.relevant(text)
+            except Exception:
+                skills = []  # 스킬 검색이 실패해도 대화는 계속
         llm_history = build_messages([*_to_llm(history), {"role": "user", "content": text}], memories,
-                                     project=thread.project)
+                                     project=thread.project, skills=skills)
         return StartedStream(user.id, bot.id, self._events(bot, llm_history, stop, text, user.id, conv))
 
     async def _events(self, bot: Message, history: list[ChatMessage], stop: asyncio.Event,

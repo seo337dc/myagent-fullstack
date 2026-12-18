@@ -31,6 +31,8 @@ class Settings(BaseSettings):
     embedding_model: str = "text-embedding-3-small"
     memory_min_score: float = 0.3  # 검색 결과로 인정할 최소 유사도
     memory_dedupe_score: float = 0.9  # 이 이상 비슷하면 같은 기억으로 보고 갱신
+    skill_min_score: float = 0.3  # 스킬 자동 로드 최소 유사도 (F9)
+    skill_max: int = 2  # 한 질문에 붙일 스킬 최대 개수
     memory_auto_extract: bool = True  # 답변 후 자동 추출 (FC2)  # 페이지네이션 확인용 과거 메시지 34개
 
     # 예약 작업 (F8): 서버가 켜진 동안 tick마다 시각이 된 작업을 실행

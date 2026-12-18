@@ -1,6 +1,7 @@
 # 변경 기록
 
 ## 2026-12-18 (2단계)
+- S2-7 F9 스킬 BE+FE (Alembic 0005 skills, SkillService, /api/skills CRUD, 질문 유사도 자동 주입, skill_save 도구, /skills 화면, mock-api/skills). pytest 108개, pnpm build 통과 (docs/design/stage2-s2-7-skills-v1.md). test_tasks 가짜 시계 시간 의존 수정
 - apps/api: S2-5 F8 예약 작업 BE (Alembic 0004 scheduled_tasks·task_runs, TaskService, asyncio Scheduler, /api/tasks CRUD+run+runs, schedule_create 도구, 가짜 LLM 예약 시나리오). pytest 100개 (docs/design/stage2-s2-5-tasks-be-v1.md)
 - S2-4 F6 승인 카드 FE: ApprovalCard, useChatStream.decide, approval_request 이벤트, mock-api/approvals (docs/design/stage2-s2-4-approval-fe-v1.md)
 - plan/stage2-autopilot-v1: 2단계 오토파일럿 계획 S2-1~S2-8
