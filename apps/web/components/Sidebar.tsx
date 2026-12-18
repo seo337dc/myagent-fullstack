@@ -19,7 +19,7 @@ export function Sidebar() {
       <div className="mb-4 px-3 py-2 text-base font-bold">◎ MyAgent</div>
       {link("/", "💬 대화")}
       {link("/memory", "🧠 기억")}
-      <span className={`${item} text-neutral-400`}>⏰ 예약 작업*</span>
+      {link("/tasks", "⏰ 예약 작업")}
       <div className="my-2 border-t border-neutral-100" />
       <ProjectList link={link} />
       <p className="mt-auto px-3 text-xs text-neutral-400">* 2단계</p>

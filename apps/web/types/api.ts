@@ -64,3 +64,46 @@ export type MemoriesPage = {
 
 // A6 PATCH /memories/{id}
 export type MemoryUpdate = { content?: string; category?: MemoryCategory };
+
+// ---------- F8 예약 작업 ----------
+export type ScheduleType = "once" | "interval" | "daily";
+export type TaskStatus = "active" | "paused" | "done";
+export type RunStatus = "success" | "error" | "needs_approval";
+
+export type ScheduledTask = {
+  id: string;
+  name: string;
+  prompt: string;
+  schedule_type: ScheduleType;
+  run_at: string | null;
+  interval_minutes: number | null;
+  daily_time: string | null; // "HH:MM" (Asia/Seoul)
+  status: TaskStatus;
+  next_run_at: string | null;
+  last_run_at: string | null;
+  conversation_id: string;
+  project_id: string | null;
+  created_at: string;
+  updated_at: string;
+};
+export type TaskList = { items: ScheduledTask[] };
+export type TaskRun = {
+  id: string;
+  task_id: string;
+  status: RunStatus;
+  started_at: string;
+  finished_at: string;
+  message_id: string | null;
+  summary: string;
+};
+export type TaskRunList = { items: TaskRun[] }; // 최신순
+export type TaskCreate = {
+  name: string;
+  prompt: string;
+  schedule_type: ScheduleType;
+  run_at?: string | null;
+  interval_minutes?: number | null;
+  daily_time?: string | null;
+  project_id?: string | null;
+};
+export type TaskUpdate = { name?: string; prompt?: string; status?: "active" | "paused" };

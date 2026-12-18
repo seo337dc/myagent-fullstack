@@ -45,3 +45,10 @@ export function threadOf(projectId: string | null | undefined): Message[] | null
 }
 
 export const projectNotFound = () => errorJson(404, "PROJECT_NOT_FOUND", "프로젝트를 찾을 수 없어요.");
+
+// ---------- F8 예약 작업 (가짜) ----------
+import type { ScheduledTask, TaskRun } from "@/types/api";
+type TaskStore = { tasks: ScheduledTask[]; runs: Record<string, TaskRun[]> };
+const tg = globalThis as unknown as { __mockTasks?: TaskStore };
+export const taskStore: TaskStore = (tg.__mockTasks ??= { tasks: [], runs: {} });
+export const taskNotFound = () => errorJson(404, "TASK_NOT_FOUND", "예약 작업을 찾을 수 없어요.");

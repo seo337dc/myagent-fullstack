@@ -1,4 +1,4 @@
-import type { ApiError, MemoriesPage, Memory, MemoryCategory, MemoryUpdate, MessagesPage, Project, ProjectCreate, ProjectList, ProjectUpdate } from "@/types/api";
+import type { ScheduledTask, TaskCreate, TaskList, TaskRun, TaskRunList, TaskUpdate, ApiError, MemoriesPage, Memory, MemoryCategory, MemoryUpdate, MessagesPage, Project, ProjectCreate, ProjectList, ProjectUpdate } from "@/types/api";
 
 // 비어 있으면 Next 안의 가짜 서버 사용
 export const API_URL = process.env.NEXT_PUBLIC_API_URL || "/mock-api";
@@ -107,4 +107,32 @@ export async function decideApproval(id: string, decision: "approve" | "reject",
   });
   if (!res.ok || !res.body) throw await toApiError(res);
   return res;
+}
+
+// ---------- F8 예약 작업 ----------
+const JSON_HEADERS = { "Content-Type": "application/json" };
+
+export async function getTasks(): Promise<TaskList> {
+  return json(await fetch(`${API_URL}/tasks`));
+}
+
+export async function createTask(body: TaskCreate): Promise<ScheduledTask> {
+  return json(await fetch(`${API_URL}/tasks`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(body) }));
+}
+
+export async function updateTask(id: string, body: TaskUpdate): Promise<ScheduledTask> {
+  return json(await fetch(`${API_URL}/tasks/${id}`, { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify(body) }));
+}
+
+export async function deleteTask(id: string): Promise<void> {
+  const res = await fetch(`${API_URL}/tasks/${id}`, { method: "DELETE" });
+  if (!res.ok) throw await toApiError(res);
+}
+
+export async function runTaskNow(id: string): Promise<TaskRun> {
+  return json(await fetch(`${API_URL}/tasks/${id}/run`, { method: "POST" }));
+}
+
+export async function getTaskRuns(id: string): Promise<TaskRunList> {
+  return json(await fetch(`${API_URL}/tasks/${id}/runs?limit=20`));
 }
