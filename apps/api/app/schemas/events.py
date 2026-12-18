@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from app.schemas.blocks import Block
+from app.schemas.blocks import ApprovalBlock, Block
 
 
 class ToolStart(BaseModel):
@@ -29,6 +29,12 @@ class BlockEvent(BaseModel):
     block: Block
 
 
+class ApprovalRequest(BaseModel):
+    """F6: 사람 승인이 필요한 도구 앞에서 멈춤. 이 뒤에 done(complete)이 오고, 승인/거절은 새 요청으로."""
+    block_index: int
+    block: ApprovalBlock
+
+
 class Done(BaseModel):
     message_id: str
     status: Literal["complete", "stopped", "partial"]
@@ -45,11 +51,12 @@ EVENT_NAMES: dict[type[BaseModel], str] = {
     ToolResult: "tool_result",
     TextDelta: "text_delta",
     BlockEvent: "block",
+    ApprovalRequest: "approval_request",
     Done: "done",
     ErrorEvent: "error",
 }
 
-AgentEvent = ToolStart | ToolResult | TextDelta | BlockEvent | Done | ErrorEvent
+AgentEvent = ToolStart | ToolResult | TextDelta | BlockEvent | ApprovalRequest | Done | ErrorEvent
 
 
 def to_sse(evt: BaseModel) -> str:

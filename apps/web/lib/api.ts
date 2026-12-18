@@ -1,4 +1,4 @@
-import type { ApiError, MemoriesPage, Memory, MemoryCategory, MemoryUpdate, MessagesPage } from "@/types/api";
+import type { Skill, SkillCreate, SkillList, SkillUpdate, ScheduledTask, TaskCreate, TaskList, TaskRun, TaskRunList, TaskUpdate, ApiError, MemoriesPage, Memory, MemoryCategory, MemoryUpdate, MessagesPage, Project, ProjectCreate, ProjectList, ProjectUpdate } from "@/types/api";
 
 // 비어 있으면 Next 안의 가짜 서버 사용
 export const API_URL = process.env.NEXT_PUBLIC_API_URL || "/mock-api";
@@ -18,10 +18,11 @@ export async function toApiError(res: Response): Promise<ApiRequestError> {
   }
 }
 
-// A2
-export async function getMessages(before?: string | null, limit = 30): Promise<MessagesPage> {
+// A2 (projectId가 있으면 그 프로젝트의 대화)
+export async function getMessages(before?: string | null, limit = 30, projectId?: string | null): Promise<MessagesPage> {
   const qs = new URLSearchParams({ limit: String(limit) });
   if (before) qs.set("before", before);
+  if (projectId) qs.set("project_id", projectId);
   const res = await fetch(`${API_URL}/chat/messages?${qs}`);
   if (!res.ok) throw await toApiError(res);
   return res.json();
@@ -62,4 +63,94 @@ export async function updateMemory(id: string, body: MemoryUpdate): Promise<Memo
 export async function deleteMemory(id: string): Promise<void> {
   const res = await fetch(`${API_URL}/memories/${id}`, { method: "DELETE" });
   if (!res.ok) throw await toApiError(res);
+}
+
+// ---------- F2 프로젝트 ----------
+async function json<T>(res: Response): Promise<T> {
+  if (!res.ok) throw await toApiError(res);
+  return res.json();
+}
+
+export async function getProjects(includeArchived = false): Promise<ProjectList> {
+  return json(await fetch(`${API_URL}/projects?include_archived=${includeArchived}`));
+}
+
+export async function getProject(id: string): Promise<Project> {
+  return json(await fetch(`${API_URL}/projects/${id}`));
+}
+
+export async function createProject(body: ProjectCreate): Promise<Project> {
+  return json(await fetch(`${API_URL}/projects`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  }));
+}
+
+export async function updateProject(id: string, body: ProjectUpdate): Promise<Project> {
+  return json(await fetch(`${API_URL}/projects/${id}`, {
+    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  }));
+}
+
+export async function deleteProject(id: string): Promise<void> {
+  const res = await fetch(`${API_URL}/projects/${id}`, { method: "DELETE" });
+  if (!res.ok) throw await toApiError(res);
+}
+
+// ---------- F6 승인 ----------
+// 승인/거절 → 이어지는 답변 SSE (Response 그대로 돌려줌: 헤더 X-Message-Id + body 스트림)
+export async function decideApproval(id: string, decision: "approve" | "reject", signal?: AbortSignal): Promise<Response> {
+  const res = await fetch(`${API_URL}/approvals/${id}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ decision }),
+    signal,
+  });
+  if (!res.ok || !res.body) throw await toApiError(res);
+  return res;
+}
+
+// ---------- F8 예약 작업 ----------
+const JSON_HEADERS = { "Content-Type": "application/json" };
+
+export async function getTasks(): Promise<TaskList> {
+  return json(await fetch(`${API_URL}/tasks`));
+}
+
+export async function createTask(body: TaskCreate): Promise<ScheduledTask> {
+  return json(await fetch(`${API_URL}/tasks`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(body) }));
+}
+
+export async function updateTask(id: string, body: TaskUpdate): Promise<ScheduledTask> {
+  return json(await fetch(`${API_URL}/tasks/${id}`, { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify(body) }));
+}
+
+export async function deleteTask(id: string): Promise<void> {
+  const res = await fetch(`${API_URL}/tasks/${id}`, { method: "DELETE" });
+  if (!res.ok) throw await toApiError(res);
+}
+
+export async function runTaskNow(id: string): Promise<TaskRun> {
+  return json(await fetch(`${API_URL}/tasks/${id}/run`, { method: "POST" }));
+}
+
+export async function getTaskRuns(id: string): Promise<TaskRunList> {
+  return json(await fetch(`${API_URL}/tasks/${id}/runs?limit=20`));
+}
+
+// ---------- F9 스킬 ----------
+export async function getSkills(): Promise<SkillList> {
+  return json(await fetch(`${API_URL}/skills`));
+}
+
+export async function createSkill(body: SkillCreate): Promise<Skill> {
+  return json(await fetch(`${API_URL}/skills`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(body) }));
+}
+
+export async function updateSkill(id: string, body: SkillUpdate): Promise<Skill> {
+  return json(await fetch(`${API_URL}/skills/${id}`, { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify(body) }));
+}
+
+export async function deleteSkill(id: string): Promise<void> {
+  const res = await fetch(`${API_URL}/skills/${id}`, { method: "DELETE" });
+  if (!res.ok) await json(res);
 }

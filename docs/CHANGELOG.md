@@ -1,5 +1,15 @@
 # 변경 기록
 
+## 2026-12-18 (2단계)
+- S2-7 F9 스킬 BE+FE (Alembic 0005 skills, SkillService, /api/skills CRUD, 질문 유사도 자동 주입, skill_save 도구, /skills 화면, mock-api/skills). pytest 108개, pnpm build 통과 (docs/design/stage2-s2-7-skills-v1.md). test_tasks 가짜 시계 시간 의존 수정
+- apps/api: S2-5 F8 예약 작업 BE (Alembic 0004 scheduled_tasks·task_runs, TaskService, asyncio Scheduler, /api/tasks CRUD+run+runs, schedule_create 도구, 가짜 LLM 예약 시나리오). pytest 100개 (docs/design/stage2-s2-5-tasks-be-v1.md)
+- S2-4 F6 승인 카드 FE: ApprovalCard, useChatStream.decide, approval_request 이벤트, mock-api/approvals (docs/design/stage2-s2-4-approval-fe-v1.md)
+- plan/stage2-autopilot-v1: 2단계 오토파일럿 계획 S2-1~S2-8
+- design/stage2-s2-1-projects-v1: F2 프로젝트 BE 설계 (projects 테이블, API 9개, 지침 주입, 보관·삭제 규칙)
+- apps/api: S2-1 F2 프로젝트 BE (Alembic 0002 projects, ProjectRepository InMemory/Postgres, ProjectService, /api/projects CRUD + messages + stream, chat API에 project_id, 프로젝트 지침 시스템 프롬프트 주입, InMemory 메시지 저장소 대화별 분리). pytest 69개(메모리 38 + Postgres 31)
+- design/stage2-s2-2-projects-fe-v1: F2 프로젝트 FE 메모
+- apps/web: S2-2 F2 프로젝트 FE (사이드바 목록·생성, /projects/[id] ChatView 재사용, 설정 패널 이름·지침·보관·삭제, useProjects, mock-api/projects, api.gen.ts 재생성). pnpm build 통과
+
 ## 2026-12-10
 - prompts/dev-prompt-v1: Next.js 단일 구조 (폐기)
 - prompts/dev-prompt-v2: Next.js + FastAPI 분리, MVP 축소 — 현재 기준
@@ -25,3 +35,6 @@
 - apps/web: Step 4-6 S2 /memory 화면 (필터 칩·의미 검색·편집·삭제 모달, useMemories 훅, mock-api A5~A7, 사이드바 링크)
 - apps/api: Step 4-7 web_search(Tavily/가짜)·web_fetch(SSRF 차단) + links 블록 URL 검증, pytest 53개 / apps/web: types/api.gen.ts 생성, next build 통과
 - design/step4-mvp-complete-v1: 4-5~4-7 기록 (기억 흐름, S2 화면, 웹 도구, 결정과 이유)
+- apps/api: S2-3 F6 승인 카드 BE (approvals 테이블 Alembic 0003, requires_approval 도구, SSE approval_request, GET/POST /api/approvals, send_email 가짜 발송, pytest 79개) / design/stage2-s2-3-approval-be-v1
+- apps/web: S2-6 F8 예약 작업 FE (/tasks 목록·생성 폼·일시정지/재개·지금 실행·삭제·최근 실행, useTasks 훅, mock-api tasks, 사이드바 링크, pnpm build 통과) / design/stage2-s2-6-tasks-fe-v1
+- apps/api: S2-8 F1-05 긴 대화 요약 (agent/summary.py, HISTORY_CHAR_BUDGET) / design/stage2-complete-v1 (2단계 정리, F7 계정 연동 설계) / README 갱신

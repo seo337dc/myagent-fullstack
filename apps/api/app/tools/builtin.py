@@ -16,6 +16,8 @@ from app.web.search import FakeSearcher, SearchError, WebSearcher
 
 if TYPE_CHECKING:
     from app.services.memory_service import MemoryService
+    from app.services.skill_service import SkillService
+    from app.services.task_service import TaskService
 
 
 class NoInput(BaseModel):
@@ -30,15 +32,80 @@ class FetchInput(BaseModel):
     url: str = Field(pattern=r"^https?://", description="열어 볼 페이지 주소 (http/https)")
 
 
+class SendEmailInput(BaseModel):
+    to: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$", description="받는 사람 이메일")
+    subject: str = Field(min_length=1, max_length=200, description="제목")
+    body: str = Field(min_length=1, max_length=5000, description="본문")
+
+
 class MemoryWriteInput(BaseModel):
     category: Literal["profile", "preference", "person", "ongoing"] = Field(
         description="profile=사용자 정보, preference=취향, person=주변 사람, ongoing=진행 중인 일")
     content: str = Field(min_length=1, max_length=1000, description="3인칭 한 문장")
 
 
+class SkillSaveInput(BaseModel):
+    name: str = Field(min_length=1, max_length=60, description="스킬 이름 (같은 이름이면 덮어씀)")
+    description: str = Field(min_length=1, max_length=300, description="언제 쓰는 스킬인지 한 문장")
+    content: str = Field(min_length=1, max_length=4000, description="따라야 할 방법 (단계·규칙)")
+
+
+class ScheduleCreateInput(BaseModel):
+    name: str = Field(min_length=1, max_length=60, description="작업 이름")
+    prompt: str = Field(min_length=1, max_length=2000, description="그 시각에 에이전트가 수행할 지시문")
+    schedule_type: Literal["once", "interval", "daily"] = Field(description="once=한 번, interval=N분마다, daily=매일")
+    run_at: str | None = Field(default=None, description="once일 때 실행 시각 (ISO 8601, 예: 2026-12-19T09:00:00+09:00)")
+    interval_minutes: int | None = Field(default=None, ge=1, description="interval일 때 분 간격")
+    daily_time: str | None = Field(default=None, description="daily일 때 한국 시각 HH:MM")
+
+
+def register_skill_tool(reg: ToolRegistry, skills: "SkillService") -> None:
+    """스킬 저장 도구 (F9). 사용자가 '이 방법을 기억해/스킬로 저장해'라고 할 때."""
+    from pydantic import ValidationError
+
+    from app.errors import ApiError
+    from app.schemas.skills import SkillCreate
+
+    @reg.tool("skill_save", "사용자가 가르친 작업 방법을 스킬로 저장한다. 비슷한 질문에서 자동으로 불러온다.",
+              SkillSaveInput, lambda a: f"스킬 저장: {a.name}")
+    async def skill_save(a: SkillSaveInput) -> ToolOutput:
+        try:
+            sk, created = await skills.save(SkillCreate(name=a.name, description=a.description, content=a.content))
+        except (ValidationError, ApiError) as e:
+            raise ToolFailed(f"스킬 저장 실패: {getattr(e, 'message', None) or e.errors()[0]['msg']}") from e
+        return ToolOutput(f"스킬 {'만들었다' if created else '갱신했다'}: {sk.name}",
+                          "스킬 저장됨" if created else "스킬 갱신됨")
+
+
+def register_schedule_tool(reg: ToolRegistry, tasks: "TaskService") -> None:
+    """예약 작업 도구 (F8). TaskService가 도구 등록소를 필요로 해서, 서비스를 만든 뒤 따로 등록한다."""
+    from pydantic import ValidationError
+
+    from app.errors import ApiError
+    from app.schemas.tasks import TaskCreate
+    from app.services.task_service import IN_TASK
+
+    @reg.tool("schedule_create", "나중에 또는 반복해서 할 일을 예약한다. 결과는 대화에 메시지로 남는다.",
+              ScheduleCreateInput, lambda a: f"예약: {a.name}")
+    async def schedule_create(a: ScheduleCreateInput) -> ToolOutput:
+        if IN_TASK.get():
+            raise ToolFailed("예약 작업 안에서는 새 예약을 만들 수 없어요.")
+        try:
+            body = TaskCreate(name=a.name, prompt=a.prompt, schedule_type=a.schedule_type, run_at=a.run_at,
+                              interval_minutes=a.interval_minutes, daily_time=a.daily_time)
+            t = await tasks.create(body)
+        except ValidationError as e:
+            raise ToolFailed(f"예약 입력 오류: {e.errors()[0]['msg']}") from e
+        except ApiError as e:
+            raise ToolFailed(e.message) from e
+        when = t.next_run_at.astimezone(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M") if t.next_run_at else "-"
+        return ToolOutput(f"예약했다: {t.name} (다음 실행 {when} KST)", f"예약됨 · 다음 {when}")
+
+
 def build_registry(memory: "MemoryService | None" = None, searcher: WebSearcher | None = None,
                    fetcher: Callable[[str], Awaitable[tuple[str, str]]] = fetch_page) -> ToolRegistry:
     reg = ToolRegistry()
+    reg.outbox = []  # type: ignore[attr-defined]  # 가짜 발송함 (실제 메일 연동은 F7, OAuth 키 필요)
     searcher = searcher or FakeSearcher()
 
     @reg.tool("get_current_time", "현재 한국 시각을 알려준다.", NoInput, lambda _: "현재 시각 확인")
@@ -67,6 +134,12 @@ def build_registry(memory: "MemoryService | None" = None, searcher: WebSearcher 
         except FetchError as e:
             raise ToolFailed(str(e)) from e
         return ToolOutput(f"제목: {title}\nURL: {a.url}\n\n{text}", f"{len(text):,}자 읽음")
+
+    @reg.tool("send_email", "이메일을 보낸다. 사용자가 승인해야 실제로 실행된다 (지금은 가짜 발송).", SendEmailInput,
+              lambda a: f"{a.to}에게 '{a.subject}' 메일", requires_approval=True)
+    async def send_email(a: SendEmailInput) -> ToolOutput:
+        reg.outbox.append({"to": a.to, "subject": a.subject, "body": a.body})  # type: ignore[attr-defined]
+        return ToolOutput(f"{a.to}에게 메일을 보냈다(가짜 발송).", f"{a.to}에게 보냄")
 
     if memory is not None:
         @reg.tool("memory_search", "사용자에 대해 기억한 내용을 의미로 찾는다.", SearchInput, lambda _: "기억 찾는 중")

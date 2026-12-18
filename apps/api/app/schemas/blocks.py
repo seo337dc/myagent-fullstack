@@ -33,5 +33,17 @@ class LinksBlock(BaseModel):
     items: list[LinkItem] = Field(min_length=1, max_length=3)
 
 
-Block = Annotated[TextBlock | TableBlock | SummaryBlock | LinksBlock, Field(discriminator="type")]
+class ApprovalBlock(BaseModel):
+    """F6 승인 카드. LLM이 만드는 게 아니라 서버가 승인 요청을 만들 때 넣는다 (그래서 respond 스펙엔 없음)."""
+    type: Literal["approval"] = "approval"
+    approval_id: str
+    tool: str
+    summary: str
+    details: dict[str, str] = {}
+    status: Literal["pending", "approved", "rejected"] = "pending"
+
+
+Block = Annotated[TextBlock | TableBlock | SummaryBlock | LinksBlock, Field(discriminator="type")]  # LLM이 쓸 수 있는 것
 BlockList = TypeAdapter(list[Block])
+StoredBlock = Annotated[TextBlock | TableBlock | SummaryBlock | LinksBlock | ApprovalBlock, Field(discriminator="type")]
+StoredBlockList = TypeAdapter(list[StoredBlock])  # 저장·화면용: 승인 카드 포함

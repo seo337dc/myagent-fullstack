@@ -26,6 +26,20 @@ export type MessagesPage = {
   next_cursor: string | null;
 };
 
+// ---------- F2 프로젝트 ----------
+export type Project = {
+  id: string;
+  name: string;
+  instructions: string; // 이 프로젝트에서만 쓰는 지침 (시스템 프롬프트에 붙음)
+  archived: boolean;
+  conversation_id: string;
+  created_at: string;
+  updated_at: string;
+};
+export type ProjectList = { items: Project[] }; // updated_at 최신순
+export type ProjectCreate = { name: string; instructions?: string };
+export type ProjectUpdate = { name?: string; instructions?: string; archived?: boolean };
+
 export type ApiError = { error: { code: string; message: string } };
 
 // ---------- F3 기억 (A5~A7) ----------
@@ -50,3 +64,61 @@ export type MemoriesPage = {
 
 // A6 PATCH /memories/{id}
 export type MemoryUpdate = { content?: string; category?: MemoryCategory };
+
+// ---------- F8 예약 작업 ----------
+export type ScheduleType = "once" | "interval" | "daily";
+export type TaskStatus = "active" | "paused" | "done";
+export type RunStatus = "success" | "error" | "needs_approval";
+
+export type ScheduledTask = {
+  id: string;
+  name: string;
+  prompt: string;
+  schedule_type: ScheduleType;
+  run_at: string | null;
+  interval_minutes: number | null;
+  daily_time: string | null; // "HH:MM" (Asia/Seoul)
+  status: TaskStatus;
+  next_run_at: string | null;
+  last_run_at: string | null;
+  conversation_id: string;
+  project_id: string | null;
+  created_at: string;
+  updated_at: string;
+};
+export type TaskList = { items: ScheduledTask[] };
+export type TaskRun = {
+  id: string;
+  task_id: string;
+  status: RunStatus;
+  started_at: string;
+  finished_at: string;
+  message_id: string | null;
+  summary: string;
+};
+export type TaskRunList = { items: TaskRun[] }; // 최신순
+export type TaskCreate = {
+  name: string;
+  prompt: string;
+  schedule_type: ScheduleType;
+  run_at?: string | null;
+  interval_minutes?: number | null;
+  daily_time?: string | null;
+  project_id?: string | null;
+};
+export type TaskUpdate = { name?: string; prompt?: string; status?: "active" | "paused" };
+
+// ---------- F9 스킬 ----------
+export type Skill = {
+  id: string;
+  name: string;
+  description: string; // 언제 쓰는 스킬인지 (비슷한 질문에서 자동으로 불러옴)
+  content: string; // 따라야 할 방법
+  enabled: boolean;
+  score?: number | null;
+  created_at: string;
+  updated_at: string;
+};
+export type SkillList = { items: Skill[] };
+export type SkillCreate = { name: string; description: string; content: string };
+export type SkillUpdate = Partial<SkillCreate> & { enabled?: boolean };

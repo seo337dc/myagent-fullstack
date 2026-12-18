@@ -1,14 +1,24 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useMessages } from "@/hooks/useMessages";
 import { useChatStream } from "@/hooks/useChatStream";
 import { MessageItem } from "./MessageItem";
 import { Composer } from "./Composer";
 
-export function ChatView() {
-  const history = useMessages();
-  const chat = useChatStream();
+type Props = {
+  projectId?: string | null; // 없으면 메인 대화 (F2: 같은 화면을 프로젝트에서도 재사용)
+  title?: string;
+  headerRight?: ReactNode;
+  readOnly?: ReactNode; // 보관된 프로젝트: 입력창 대신 보여줄 안내
+  emptyHint?: string;
+};
+
+export function ChatView({ projectId = null, title = "메인 대화", headerRight, readOnly, emptyHint }: Props) {
+  const history = useMessages(projectId);
+  const chat = useChatStream(projectId);
+  const qc = useQueryClient();
   const messages = [...history.messages, ...chat.live];
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -51,8 +61,8 @@ export function ChatView() {
   return (
     <>
       <header className="flex h-14 shrink-0 items-center justify-between border-b border-neutral-200 bg-white px-5">
-        <h1 className="font-semibold">메인 대화</h1>
-        <span className="text-xs text-neutral-400">⚙</span>
+        <h1 className="truncate font-semibold">{title}</h1>
+        {headerRight ?? <span className="text-xs text-neutral-400">⚙</span>}
       </header>
 
       <div ref={scrollRef} onScroll={onScroll} className="flex-1 overflow-y-auto">
@@ -66,10 +76,10 @@ export function ChatView() {
             </div>
           )}
           {!history.isPending && messages.length === 0 && (
-            <p className="mt-20 text-center text-neutral-400">무엇이든 물어보세요.</p>
+            <p className="mt-20 whitespace-pre-line text-center text-neutral-400">{emptyHint ?? "무엇이든 물어보세요."}</p>
           )}
           {messages.map((m) => (
-            <MessageItem key={m.id} message={m} />
+            <MessageItem key={m.id} message={m} approval={{ decisions: chat.decisions, busy: chat.isStreaming, onDecide: chat.decide }} />
           ))}
           {chat.error && (
             <div className="flex items-center gap-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
@@ -83,7 +93,18 @@ export function ChatView() {
       </div>
 
       <div className="mx-auto w-full max-w-3xl px-4 pb-4">
-        <Composer isStreaming={chat.isStreaming} onSend={(t) => { stickToBottom.current = true; chat.send(t); }} onStop={chat.stop} />
+        {readOnly ?? (
+          <Composer
+            isStreaming={chat.isStreaming}
+            onSend={async (t) => {
+              stickToBottom.current = true;
+              await chat.send(t);
+              // 프로젝트 목록은 최근 대화순 → 답변이 끝나면 다시 불러오기
+              if (projectId) qc.invalidateQueries({ queryKey: ["projects"] });
+            }}
+            onStop={chat.stop}
+          />
+        )}
       </div>
     </>
   );

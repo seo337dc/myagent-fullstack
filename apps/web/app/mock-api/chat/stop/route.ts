@@ -8,7 +8,7 @@ export async function POST(req: Request) {
     store.stopped.add(message_id);
     return Response.json({ message_id, status: "stopped" }, { status: 202 });
   }
-  const msg = store.messages.find((m) => m.id === message_id);
+  const msg = [store.messages, ...Object.values(store.threads)].flat().find((m) => m.id === message_id);
   if (!msg) return errorJson(404, "NOT_FOUND", "메시지를 찾을 수 없어요.");
   return Response.json({ message_id, status: msg.status });
 }

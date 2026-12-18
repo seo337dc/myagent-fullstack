@@ -1,8 +1,9 @@
 import type { Message } from "@/types/api";
 import { BlockRenderer } from "@/components/blocks/BlockRenderer";
+import type { ApprovalCtx } from "@/components/blocks/ApprovalCard";
 import { ToolCard } from "./ToolCard";
 
-export function MessageItem({ message }: { message: Message }) {
+export function MessageItem({ message, approval }: { message: Message; approval?: ApprovalCtx }) {
   if (message.role === "user") {
     const text = message.blocks.map((b) => (b.type === "text" ? b.text : "")).join("\n");
     return (
@@ -20,7 +21,7 @@ export function MessageItem({ message }: { message: Message }) {
       {message.tool_calls.map((t) => (
         <ToolCard key={t.id} tool={t} />
       ))}
-      {message.blocks.map((b, i) => (b ? <BlockRenderer key={i} block={b} /> : null))}
+      {message.blocks.map((b, i) => (b ? <BlockRenderer key={i} block={b} approval={approval} /> : null))}
       {waiting && <TypingDots />}
       {message.status === "stopped" && <span className="text-xs text-neutral-400">중단됨</span>}
     </div>

@@ -48,6 +48,10 @@ class ToolRegistry:
             for t in self._tools.values()
         ]
 
+    def requires_approval(self, name: str) -> bool:
+        t = self._tools.get(name)
+        return bool(t and t.requires_approval)
+
     def summarize(self, name: str, raw_input: dict) -> str:
         t = self._tools.get(name)
         if not t:
@@ -58,6 +62,7 @@ class ToolRegistry:
             return name
 
     async def run(self, name: str, raw_input: dict) -> tuple[bool, ToolOutput]:
+        # 승인 필요 도구는 루프가 멈춰서 사람 승인을 받은 뒤에만 여기로 온다 (ChatService.decide_approval)
         """(성공 여부, 결과). 예외를 밖으로 던지지 않는다 → 루프가 LLM에게 실패를 알려 스스로 수습하게."""
         t = self._tools.get(name)
         if not t:

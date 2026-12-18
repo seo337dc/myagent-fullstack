@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from app.db.models import Conversation, MessageRow, ToolCallRow
 from app.repositories.pg_common import ensure_user_id
 from app.repositories.message_repo import Cursor
-from app.schemas.blocks import BlockList, TextBlock
+from app.schemas.blocks import StoredBlockList, TextBlock
 from app.schemas.messages import Message, ToolCallSummary
 
 
@@ -41,6 +41,17 @@ class PostgresMessageRepository:
                     self._seed_rows(s, conv_id)
         self._conversation_id = str(conv_id)
         return self._conversation_id
+
+    async def create_conversation(self, type: str, title: str | None = None) -> str:
+        async with self.sessions() as s, s.begin():
+            conv = Conversation(user_id=await ensure_user_id(s), type=type, title=title)
+            s.add(conv)
+            await s.flush()
+            return str(conv.id)
+
+    async def delete_conversation(self, conversation_id: str) -> None:
+        async with self.sessions() as s, s.begin():  # messages·tool_calls·projects는 FK cascade로 함께 삭제
+            await s.execute(delete(Conversation).where(Conversation.id == uuid.UUID(conversation_id)))
 
     @staticmethod
     def _seed_rows(s, conv_id) -> None:
@@ -121,6 +132,6 @@ class PostgresMessageRepository:
                     id=t.call_id, name=t.name, status=t.status, summary=t.summary or "", duration_ms=t.duration_ms,
                 ))
         return [Message(
-            id=str(r.id), role=r.role, blocks=BlockList.validate_python(r.blocks), status=r.status,
+            id=str(r.id), role=r.role, blocks=StoredBlockList.validate_python(r.blocks), status=r.status,
             tool_calls=calls.get(r.id, []), created_at=r.created_at,
         ) for r in rows]

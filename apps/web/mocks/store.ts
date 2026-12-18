@@ -1,7 +1,15 @@
 // 가짜 서버 메모리 저장소 (FastAPI 붙이면 삭제). 서버 재시작 시 초기화.
-import type { Message } from "@/types/api";
+import type { Message, Project } from "@/types/api";
 
-type Store = { conversationId: string; messages: Message[]; streaming: Set<string>; stopped: Set<string> };
+type Store = {
+  conversationId: string;
+  messages: Message[]; // 메인 대화
+  projects: Project[]; // F2
+  threads: Record<string, Message[]>; // 프로젝트 id → 그 프로젝트의 대화
+  approvals: Record<string, { messageId: string; thread: Message[]; summary: string; status: "pending" | "approved" | "rejected" }>; // F6
+  streaming: Set<string>;
+  stopped: Set<string>;
+};
 
 const g = globalThis as unknown as { __mockStore?: Store };
 
@@ -20,9 +28,33 @@ function seed(): Message[] {
 export const store: Store = (g.__mockStore ??= {
   conversationId: crypto.randomUUID(),
   messages: seed(),
+  projects: [],
+  threads: {},
+  approvals: {},
   streaming: new Set(),
   stopped: new Set(),
 });
 
 export const errorJson = (status: number, code: string, message: string) =>
   Response.json({ error: { code, message } }, { status });
+
+// F2: project_id → 그 대화의 메시지 배열 (없으면 메인). 모르는 프로젝트면 null
+export function threadOf(projectId: string | null | undefined): Message[] | null {
+  if (!projectId) return store.messages;
+  return store.projects.some((p) => p.id === projectId) ? (store.threads[projectId] ??= []) : null;
+}
+
+export const projectNotFound = () => errorJson(404, "PROJECT_NOT_FOUND", "프로젝트를 찾을 수 없어요.");
+
+// ---------- F8 예약 작업 (가짜) ----------
+import type { ScheduledTask, TaskRun } from "@/types/api";
+type TaskStore = { tasks: ScheduledTask[]; runs: Record<string, TaskRun[]> };
+const tg = globalThis as unknown as { __mockTasks?: TaskStore };
+export const taskStore: TaskStore = (tg.__mockTasks ??= { tasks: [], runs: {} });
+export const taskNotFound = () => errorJson(404, "TASK_NOT_FOUND", "예약 작업을 찾을 수 없어요.");
+
+// F9 스킬 (가짜 서버 메모리)
+import type { Skill } from "@/types/api";
+const sg = globalThis as unknown as { __mockSkills?: { skills: Skill[] } };
+export const skillStore: { skills: Skill[] } = (sg.__mockSkills ??= { skills: [] });
+export const skillNotFound = () => errorJson(404, "NOT_FOUND", "스킬을 찾을 수 없어요.");
