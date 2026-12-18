@@ -4,6 +4,7 @@ import { TableBlockView } from "./TableBlockView";
 import { SummaryBlockView } from "./SummaryBlockView";
 import { ApprovalCard, type ApprovalCtx } from "./ApprovalCard";
 import { LinksBlockView } from "./LinksBlockView";
+import { PageCard } from "./PageCard";
 
 // type으로 렌더러 고르기. 모르는 type은 텍스트로 대체 (F5-06)
 export function BlockRenderer({ block, approval }: { block: Block; approval?: ApprovalCtx }) {
@@ -16,6 +17,8 @@ export function BlockRenderer({ block, approval }: { block: Block; approval?: Ap
       return <SummaryBlockView block={block} />;
     case "links":
       return <LinksBlockView block={block} />;
+    case "page":
+      return <PageCard block={block} />;
     case "approval":
       return <ApprovalCard block={block} ctx={approval} />;
     default: {

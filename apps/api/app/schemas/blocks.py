@@ -43,7 +43,16 @@ class ApprovalBlock(BaseModel):
     status: Literal["pending", "approved", "rejected"] = "pending"
 
 
+class PageBlock(BaseModel):
+    """F12 페이지 카드. page_create 도구가 성공하면 서버가 답변 끝에 붙인다 (LLM respond 스펙엔 없음)."""
+    type: Literal["page"] = "page"
+    page_id: str
+    title: str
+    url: str  # 화면 경로 /p/{id}
+
+
 Block = Annotated[TextBlock | TableBlock | SummaryBlock | LinksBlock, Field(discriminator="type")]  # LLM이 쓸 수 있는 것
 BlockList = TypeAdapter(list[Block])
-StoredBlock = Annotated[TextBlock | TableBlock | SummaryBlock | LinksBlock | ApprovalBlock, Field(discriminator="type")]
-StoredBlockList = TypeAdapter(list[StoredBlock])  # 저장·화면용: 승인 카드 포함
+EventBlock = Annotated[TextBlock | TableBlock | SummaryBlock | LinksBlock | PageBlock, Field(discriminator="type")]  # SSE block 이벤트용
+StoredBlock = Annotated[TextBlock | TableBlock | SummaryBlock | LinksBlock | ApprovalBlock | PageBlock, Field(discriminator="type")]
+StoredBlockList = TypeAdapter(list[StoredBlock])  # 저장·화면용: 승인·페이지 카드 포함

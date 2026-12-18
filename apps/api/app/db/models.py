@@ -184,3 +184,16 @@ class SkillRow(Base):
     updated_at: Mapped[datetime] = _now()
 
     __table_args__ = (Index("ix_skills_user_name", "user_id", "name"),)
+
+
+class PageRow(Base):
+    """F12 페이지 (Alembic 0006). html은 저장 전에 정리(sanitize)된 것."""
+    __tablename__ = "pages"
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    html: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = _now()
+    updated_at: Mapped[datetime] = _now()
+
+    __table_args__ = (Index("ix_pages_user_created", "user_id", "created_at"),)

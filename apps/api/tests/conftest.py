@@ -26,7 +26,7 @@ async def client(request, monkeypatch):
             pytest.skip("TEST_DATABASE_URL 없음")
         engine = make_engine(TEST_DB)
         async with engine.begin() as conn:  # 매 테스트 깨끗하게
-            await conn.execute(text("TRUNCATE users, conversations, projects, messages, tool_calls, memories, approvals, scheduled_tasks, task_runs, skills CASCADE"))
+            await conn.execute(text("TRUNCATE users, conversations, projects, messages, tool_calls, memories, approvals, scheduled_tasks, task_runs, skills, pages CASCADE"))
     app = create_app()
     attach(app, build_services(Settings(fake_stream_delay=0, seed_messages=True, openai_api_key=None,
                                         llm_provider="fake"), engine), engine)

@@ -1,5 +1,8 @@
 # 변경 기록
 
+## 2026-12-18 (3단계)
+- S3-1 F12 페이지 생성 BE+FE (Alembic 0006 pages, HTML 정리, page_create 도구 → page 카드, /api/pages, /p·/p/[id] sandbox iframe, mock-api/pages). pytest 117개, pnpm build 통과 (plan/stage3-autopilot-v1.md, design/stage3-s3-1-pages-v1.md)
+
 ## 2026-12-18 (2단계)
 - S2-7 F9 스킬 BE+FE (Alembic 0005 skills, SkillService, /api/skills CRUD, 질문 유사도 자동 주입, skill_save 도구, /skills 화면, mock-api/skills). pytest 108개, pnpm build 통과 (docs/design/stage2-s2-7-skills-v1.md). test_tasks 가짜 시계 시간 의존 수정
 - apps/api: S2-5 F8 예약 작업 BE (Alembic 0004 scheduled_tasks·task_runs, TaskService, asyncio Scheduler, /api/tasks CRUD+run+runs, schedule_create 도구, 가짜 LLM 예약 시나리오). pytest 100개 (docs/design/stage2-s2-5-tasks-be-v1.md)

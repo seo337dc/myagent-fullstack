@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from app.schemas.blocks import ApprovalBlock, Block
+from app.schemas.blocks import ApprovalBlock, EventBlock
 
 
 class ToolStart(BaseModel):
@@ -26,7 +26,7 @@ class TextDelta(BaseModel):
 
 class BlockEvent(BaseModel):
     block_index: int
-    block: Block
+    block: EventBlock
 
 
 class ApprovalRequest(BaseModel):
