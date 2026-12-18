@@ -21,3 +21,10 @@
 - S3-1: HTML 정리는 표준 라이브러리 HTMLParser 기반 차단 목록(script·iframe·form·on* 등). 화면은 iframe sandbox=""(스크립트 불가) + /html 응답 CSP sandbox로 두 겹 방어. 페이지 안 JS(지도·차트)는 지원 안 함.
 - S3-1: 공유 링크는 단일 사용자 앱이라 인증 없이 /api/pages/{id}/html (UUID 추측 불가). 공개/비공개 전환은 이후 과제.
 - 샌드박스: /tmp가 초기화돼 micromamba(linux-aarch64)로 Postgres 17 + pgvector를 /tmp/pgenv에 다시 설치.
+
+## 멈춤 기록 (2026-12-18 16:10 KST)
+- 사용자 요청("16:15쯤 거기까지만 기록하고 멈춰도 돼")으로 오토파일럿 종료. 예약 작업 취소.
+- 완료: S3-1 (커밋 9fb93c3, pytest 117, pnpm build 통과). 미커밋 변경 없음.
+- 다음에 이어갈 곳: S3-2 F11 Home 패널 → S3-3 F10 브라우저 골격 → S3-4 마무리.
+- PR: #2(feat/stage2→main), #3(feat/stage3→feat/stage2) 모두 draft. #2 머지 후 #3 base를 main으로 변경.
+- PC 할 일: `uv run alembic upgrade head`(0002~0006), .env 실제 키로 동작 확인.

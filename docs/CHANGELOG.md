@@ -41,3 +41,4 @@
 - apps/api: S2-3 F6 승인 카드 BE (approvals 테이블 Alembic 0003, requires_approval 도구, SSE approval_request, GET/POST /api/approvals, send_email 가짜 발송, pytest 79개) / design/stage2-s2-3-approval-be-v1
 - apps/web: S2-6 F8 예약 작업 FE (/tasks 목록·생성 폼·일시정지/재개·지금 실행·삭제·최근 실행, useTasks 훅, mock-api tasks, 사이드바 링크, pnpm build 통과) / design/stage2-s2-6-tasks-fe-v1
 - apps/api: S2-8 F1-05 긴 대화 요약 (agent/summary.py, HISTORY_CHAR_BUDGET) / design/stage2-complete-v1 (2단계 정리, F7 계정 연동 설계) / README 갱신
+- docs: 3단계 오토파일럿 멈춤 기록 (S3-1까지 완료, 다음 S3-2)
