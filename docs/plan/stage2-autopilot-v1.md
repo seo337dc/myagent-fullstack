@@ -1,0 +1,23 @@
+# 2단계 오토파일럿 계획 (V1)
+
+2026-12-18 10:12 사용자 요청: "질문하지 말고 기능 명세서 기준으로 8시간 동안 계속 작업".
+기준 문서: docs/product/feature-spec-v1.md, functional-spec-v1.md, feature-map-v1.md, docs/design/*.
+브랜치: `feat/stage2` (한 브랜치에 단계별 커밋, draft PR 하나). main에 직접 푸시하지 않음, 머지는 사용자가.
+
+## 진행 규칙
+- 한 번 실행에 아래 체크 안 된 첫 단계 하나를 끝까지: 설계 메모 → 코드 → 테스트(pytest) → `pnpm build` → 커밋·푸시.
+- 끝나면 이 파일의 체크박스를 [x]로 바꾸고 한 줄 결과(커밋 해시, 테스트 수)를 적는다.
+- 사용자에게 질문하지 않는다. 갈리는 선택은 기본값을 고르고 "결정" 줄에 이유를 남긴다.
+- 사용자만 줄 수 있는 값(API 키, OAuth 클라이언트 시크릿)이 필요하면 가짜 구현 + .env.example 항목만 두고 넘어간다.
+
+## 단계
+- [ ] S2-1 F2 프로젝트 BE: projects 테이블(Alembic 0002), 프로젝트별 대화 스레드, 프로젝트 CRUD API, 채팅 API에 project_id(없으면 메인 대화), 프로젝트별 지침(instructions)을 시스템 프롬프트에 주입, 테스트
+- [ ] S2-2 F2 프로젝트 FE: 사이드바 프로젝트 목록·생성, /projects/[id] 채팅 화면(기존 ChatView 재사용), mock-api, 타입 생성
+- [ ] S2-3 F6 승인 카드 BE: 도구에 requires_approval, approvals 테이블, SSE 이벤트 approval_request, POST /api/approvals/{id} (approve/reject) 후 루프 재개, 예시 도구 send_email(가짜 발송), 테스트
+- [ ] S2-4 F6 승인 카드 FE: ApprovalCard(승인/거절, 처리 후 상태 표시), useChatStream에 이벤트 추가, mock 시나리오
+- [ ] S2-5 F8 예약 작업 BE: scheduled_tasks·task_runs 테이블, asyncio 스케줄러(once/interval/daily), CRUD API, schedule_create 도구, 실행 결과를 대상 스레드에 메시지로 저장, 테스트(시간 주입)
+- [ ] S2-6 F8 예약 작업 FE: /tasks 화면(목록·일시정지·삭제·최근 실행), mock-api
+- [ ] S2-7 F9 스킬 BE+FE: skills 테이블, CRUD API, 질문과 임베딩 유사도로 관련 스킬 자동 로드(프롬프트 주입), skill_save 도구, /skills 화면
+- [ ] S2-8 마무리: F1-05 긴 대화 요약(토큰 예산 초과 시 오래된 메시지 요약), F7 계정 연동은 설계 문서만(OAuth 키 필요), README·gen-types·docs/design/stage2-complete-v1.md, CHANGELOG
+
+## 결정 기록
