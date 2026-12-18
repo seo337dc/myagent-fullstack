@@ -1,6 +1,7 @@
 # 변경 기록
 
 ## 2026-12-18 (2단계)
+- apps/api: S2-5 F8 예약 작업 BE (Alembic 0004 scheduled_tasks·task_runs, TaskService, asyncio Scheduler, /api/tasks CRUD+run+runs, schedule_create 도구, 가짜 LLM 예약 시나리오). pytest 100개 (docs/design/stage2-s2-5-tasks-be-v1.md)
 - S2-4 F6 승인 카드 FE: ApprovalCard, useChatStream.decide, approval_request 이벤트, mock-api/approvals (docs/design/stage2-s2-4-approval-fe-v1.md)
 - plan/stage2-autopilot-v1: 2단계 오토파일럿 계획 S2-1~S2-8
 - design/stage2-s2-1-projects-v1: F2 프로젝트 BE 설계 (projects 테이블, API 9개, 지침 주입, 보관·삭제 규칙)

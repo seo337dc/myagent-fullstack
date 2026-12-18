@@ -19,7 +19,8 @@
   - 결과(2026-12-18 10:55 실행): pytest 79 통과(메모리+Postgres, 승인 테스트 5×2), Alembic 0003 up/down 확인. 메모 design/stage2-s2-3-approval-be-v1.md
 - [x] S2-4 F6 승인 카드 FE: ApprovalCard(승인/거절, 처리 후 상태 표시), useChatStream에 이벤트 추가, mock 시나리오
   - 결과(2026-12-18 11:20 실행): pnpm build 통과, mock-api curl로 approval_request → 승인 SSE → 재승인 409 확인. BE 변경 없음(pytest 79 유지). 메모 design/stage2-s2-4-approval-fe-v1.md
-- [ ] S2-5 F8 예약 작업 BE: scheduled_tasks·task_runs 테이블, asyncio 스케줄러(once/interval/daily), CRUD API, schedule_create 도구, 실행 결과를 대상 스레드에 메시지로 저장, 테스트(시간 주입)
+- [x] S2-5 F8 예약 작업 BE: scheduled_tasks·task_runs 테이블, asyncio 스케줄러(once/interval/daily), CRUD API, schedule_create 도구, 실행 결과를 대상 스레드에 메시지로 저장, 테스트(시간 주입)
+  - 결과(2026-12-18 12:21 실행): pytest 100 통과(메모리 50 + Postgres 50), Alembic 0004 upgrade/downgrade 확인. 메모 design/stage2-s2-5-tasks-be-v1.md
 - [ ] S2-6 F8 예약 작업 FE: /tasks 화면(목록·일시정지·삭제·최근 실행), mock-api
 - [ ] S2-7 F9 스킬 BE+FE: skills 테이블, CRUD API, 질문과 임베딩 유사도로 관련 스킬 자동 로드(프롬프트 주입), skill_save 도구, /skills 화면
 - [ ] S2-8 마무리: F1-05 긴 대화 요약(토큰 예산 초과 시 오래된 메시지 요약), F7 계정 연동은 설계 문서만(OAuth 키 필요), README·gen-types·docs/design/stage2-complete-v1.md, CHANGELOG
@@ -34,3 +35,4 @@
 - S2-2: types/api.gen.ts는 app.openapi()를 파일로 뽑아 생성(서버 띄울 필요 없음).
 - S2-3: 멈춘 스트림은 정상 종료(done), 재개는 새 스트림·새 메시지. 대화 상태는 approvals.context(JSONB). ApprovalBlock은 저장용 블록에만(LLM 스펙 제외).
 - S2-4: 카드 상태 = 서버 status + 세션 decisions override, 진행 중 답변이 있으면 버튼 잠금.
+- S2-5: 밀린 실행은 1회만, 예약 실행 중 승인 필요 도구는 실행 안 하고 안내만, 예약 안에서 재예약 금지, 스케줄러는 단일 프로세스(tick 20초).

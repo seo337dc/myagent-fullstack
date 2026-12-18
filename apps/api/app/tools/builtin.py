@@ -16,6 +16,7 @@ from app.web.search import FakeSearcher, SearchError, WebSearcher
 
 if TYPE_CHECKING:
     from app.services.memory_service import MemoryService
+    from app.services.task_service import TaskService
 
 
 class NoInput(BaseModel):
@@ -40,6 +41,40 @@ class MemoryWriteInput(BaseModel):
     category: Literal["profile", "preference", "person", "ongoing"] = Field(
         description="profile=사용자 정보, preference=취향, person=주변 사람, ongoing=진행 중인 일")
     content: str = Field(min_length=1, max_length=1000, description="3인칭 한 문장")
+
+
+class ScheduleCreateInput(BaseModel):
+    name: str = Field(min_length=1, max_length=60, description="작업 이름")
+    prompt: str = Field(min_length=1, max_length=2000, description="그 시각에 에이전트가 수행할 지시문")
+    schedule_type: Literal["once", "interval", "daily"] = Field(description="once=한 번, interval=N분마다, daily=매일")
+    run_at: str | None = Field(default=None, description="once일 때 실행 시각 (ISO 8601, 예: 2026-12-19T09:00:00+09:00)")
+    interval_minutes: int | None = Field(default=None, ge=1, description="interval일 때 분 간격")
+    daily_time: str | None = Field(default=None, description="daily일 때 한국 시각 HH:MM")
+
+
+def register_schedule_tool(reg: ToolRegistry, tasks: "TaskService") -> None:
+    """예약 작업 도구 (F8). TaskService가 도구 등록소를 필요로 해서, 서비스를 만든 뒤 따로 등록한다."""
+    from pydantic import ValidationError
+
+    from app.errors import ApiError
+    from app.schemas.tasks import TaskCreate
+    from app.services.task_service import IN_TASK
+
+    @reg.tool("schedule_create", "나중에 또는 반복해서 할 일을 예약한다. 결과는 대화에 메시지로 남는다.",
+              ScheduleCreateInput, lambda a: f"예약: {a.name}")
+    async def schedule_create(a: ScheduleCreateInput) -> ToolOutput:
+        if IN_TASK.get():
+            raise ToolFailed("예약 작업 안에서는 새 예약을 만들 수 없어요.")
+        try:
+            body = TaskCreate(name=a.name, prompt=a.prompt, schedule_type=a.schedule_type, run_at=a.run_at,
+                              interval_minutes=a.interval_minutes, daily_time=a.daily_time)
+            t = await tasks.create(body)
+        except ValidationError as e:
+            raise ToolFailed(f"예약 입력 오류: {e.errors()[0]['msg']}") from e
+        except ApiError as e:
+            raise ToolFailed(e.message) from e
+        when = t.next_run_at.astimezone(ZoneInfo("Asia/Seoul")).strftime("%Y-%m-%d %H:%M") if t.next_run_at else "-"
+        return ToolOutput(f"예약했다: {t.name} (다음 실행 {when} KST)", f"예약됨 · 다음 {when}")
 
 
 def build_registry(memory: "MemoryService | None" = None, searcher: WebSearcher | None = None,

@@ -5,7 +5,7 @@
   LLM_PROVIDER + 키 → 실제 LLM / 없음 → 가짜 LLM (+ 규칙 기반 기억 추출)
   OPENAI_API_KEY → 실제 임베딩 / 없음 → 가짜 임베딩
   TAVILY_API_KEY → 실제 웹 검색 / 없음 → 가짜 검색 결과
-  프로젝트(F2) 저장소도 DATABASE_URL을 따른다
+  프로젝트(F2)·승인(F6)·예약 작업(F8) 저장소도 DATABASE_URL을 따른다
 """
 from dataclasses import dataclass
 
@@ -25,12 +25,15 @@ from app.repositories.pg_approval_repo import PostgresApprovalRepository
 from app.repositories.pg_memory_repo import PostgresMemoryRepository
 from app.repositories.pg_message_repo import PostgresMessageRepository
 from app.repositories.pg_project_repo import PostgresProjectRepository
+from app.repositories.pg_task_repo import PostgresTaskRepository
+from app.repositories.task_repo import InMemoryTaskRepository
 from app.repositories.project_repo import InMemoryProjectRepository
 from app.services.chat_service import ChatService
 from app.services.memory_service import MemoryService
 from app.services.project_service import ProjectService
 from app.services.stream_registry import StreamRegistry
-from app.tools.builtin import build_registry
+from app.services.task_service import Scheduler, TaskService
+from app.tools.builtin import build_registry, register_schedule_tool
 from app.web.search import build_searcher
 
 
@@ -39,6 +42,7 @@ class Services:
     chat: ChatService
     memory: MemoryService
     projects: ProjectService
+    tasks: TaskService
 
 
 def build_services(settings: Settings, engine: AsyncEngine | None = None) -> Services:
@@ -48,18 +52,24 @@ def build_services(settings: Settings, engine: AsyncEngine | None = None) -> Ser
         mem_repo = PostgresMemoryRepository(sessions)
         proj_repo = PostgresProjectRepository(sessions)
         appr_repo = PostgresApprovalRepository(sessions)
+        task_repo = PostgresTaskRepository(sessions)
     else:
         msg_repo = InMemoryMessageRepository(seed=settings.seed_messages)
         mem_repo = InMemoryMemoryRepository()
         proj_repo = InMemoryProjectRepository()
         appr_repo = InMemoryApprovalRepository()
+        task_repo = InMemoryTaskRepository()
     projects = ProjectService(proj_repo, msg_repo)
+    projects.task_repo = task_repo
     llm = build_llm(settings)
     extractor = RuleExtractor() if isinstance(llm, FakeLLM) else LLMExtractor(llm)
     memory = MemoryService(mem_repo, build_embedder(settings), extractor, settings)
-    chat = ChatService(repo=msg_repo, llm=llm, tools=build_registry(memory, build_searcher(settings)), streams=StreamRegistry(),
+    registry = build_registry(memory, build_searcher(settings))
+    chat = ChatService(repo=msg_repo, llm=llm, tools=registry, streams=StreamRegistry(),
                        settings=settings, memory=memory, projects=projects, approvals=appr_repo)
-    return Services(chat=chat, memory=memory, projects=projects)
+    tasks = TaskService(task_repo, msg_repo, projects, llm, registry, settings, memory)
+    register_schedule_tool(registry, tasks)  # 도구 ↔ 서비스가 서로 필요해서 만든 뒤에 연결
+    return Services(chat=chat, memory=memory, projects=projects, tasks=tasks)
 
 
 def build_chat_service(settings: Settings, engine: AsyncEngine | None = None) -> ChatService:
@@ -71,11 +81,16 @@ def attach(app: FastAPI, services: Services, engine: AsyncEngine | None) -> None
     app.state.chat_service = services.chat
     app.state.memory_service = services.memory
     app.state.project_service = services.projects
+    app.state.task_service = services.tasks
 
 
 async def init_state(app: FastAPI, settings: Settings) -> None:
     engine = make_engine(settings.database_url) if settings.database_url else None
     attach(app, build_services(settings, engine), engine)
+    app.state.scheduler = None
+    if settings.scheduler_enabled:  # 서버가 켜진 동안 예약 작업 확인 (테스트는 lifespan을 안 쓰므로 영향 없음)
+        app.state.scheduler = Scheduler(app.state.task_service, settings.scheduler_tick_seconds)
+        app.state.scheduler.start()
     if engine is not None:
         try:
             await app.state.chat_service.repo.mark_interrupted()
@@ -84,6 +99,8 @@ async def init_state(app: FastAPI, settings: Settings) -> None:
 
 
 async def close_state(app: FastAPI) -> None:
+    if getattr(app.state, "scheduler", None) is not None:
+        await app.state.scheduler.stop()
     if getattr(app.state, "engine", None) is not None:
         await app.state.engine.dispose()
 
@@ -98,3 +115,7 @@ def get_memory_service(request: Request) -> MemoryService:
 
 def get_project_service(request: Request) -> ProjectService:
     return request.app.state.project_service
+
+
+def get_task_service(request: Request) -> TaskService:
+    return request.app.state.task_service

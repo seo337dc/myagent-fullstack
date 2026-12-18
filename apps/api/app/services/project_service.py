@@ -20,6 +20,7 @@ class Thread:
 class ProjectService:
     def __init__(self, repo: ProjectRepository, messages: MessageRepository):
         self.repo, self.messages = repo, messages
+        self.task_repo = None  # F8: 프로젝트를 지우면 그 안의 예약 작업도 지움 (deps에서 연결)
 
     async def list(self, include_archived: bool = False) -> ProjectList:
         return ProjectList(items=await self.repo.list(include_archived))
@@ -46,6 +47,8 @@ class ProjectService:
 
     async def delete(self, project_id: str) -> None:
         p = await self.get(project_id)
+        if self.task_repo:
+            await self.task_repo.delete_by_project(project_id)
         await self.repo.delete(project_id)
         await self.messages.delete_conversation(p.conversation_id)  # 메시지까지 삭제, 기억은 공통이라 유지
 

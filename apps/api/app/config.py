@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     memory_dedupe_score: float = 0.9  # 이 이상 비슷하면 같은 기억으로 보고 갱신
     memory_auto_extract: bool = True  # 답변 후 자동 추출 (FC2)  # 페이지네이션 확인용 과거 메시지 34개
 
+    # 예약 작업 (F8): 서버가 켜진 동안 tick마다 시각이 된 작업을 실행
+    scheduler_enabled: bool = True
+    scheduler_tick_seconds: float = 20.0
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

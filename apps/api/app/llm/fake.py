@@ -8,16 +8,30 @@
 """
 import re
 import uuid
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from app.llm.base import ChatMessage, LLMError, LLMResponse, ToolCall, ToolSpec
 
 
-def _call(name: str, **input) -> LLMResponse:
+def _call(name: str, /, **input) -> LLMResponse:
     return LLMResponse(tool_calls=[ToolCall(id=f"call_{uuid.uuid4().hex[:8]}", name=name, input=input)])
 
 
 def _respond(*blocks: dict) -> LLMResponse:
     return _call("respond", blocks=list(blocks))
+
+
+def _schedule_call(text: str) -> LLMResponse:
+    """"매일 9시" / "30분마다" / "10분 뒤에" 정도만 알아듣는 가짜 파서."""
+    name = re.sub(r"\s+", " ", text).strip()[:30]
+    if m := re.search(r"(\d+)\s*분\s*마다", text):
+        return _call("schedule_create", name=name, prompt=text, schedule_type="interval", interval_minutes=int(m.group(1)))
+    if m := re.search(r"(\d+)\s*분\s*(뒤|후)", text):
+        at = (datetime.now(ZoneInfo("Asia/Seoul")) + timedelta(minutes=int(m.group(1)))).isoformat()
+        return _call("schedule_create", name=name, prompt=text, schedule_type="once", run_at=at)
+    hh = int(m.group(1)) if (m := re.search(r"(\d+)\s*시", text)) else 9
+    return _call("schedule_create", name=name, prompt=text, schedule_type="daily", daily_time=f"{hh:02d}:00")
 
 
 class FakeLLM:
@@ -58,6 +72,10 @@ class FakeLLM:
             if "거절" in last["content"]:
                 return _respond({"type": "text", "text": "알겠어요, 메일은 보내지 않았어요."})
             return _respond({"type": "text", "text": "메일을 보냈어요. (가짜 발송이라 실제로 나가지는 않아요.)"})
+        if "예약" in text or "마다" in text or "매일" in text or "뒤에" in text:
+            if not last:
+                return _schedule_call(text)
+            return _respond({"type": "text", "text": f"예약해 뒀어요. {last['content']}"})
         if "실패" in text:
             if not last:
                 return _call("web_search", query="실패 테스트")

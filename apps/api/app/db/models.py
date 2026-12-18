@@ -133,3 +133,38 @@ class ApprovalRow(Base):
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     __table_args__ = (Index("ix_approvals_status_created", "status", "created_at"),)
+
+
+class ScheduledTaskRow(Base):
+    """F8 예약 작업 (Alembic 0004). 결과는 conversation_id 대화에 메시지로 저장."""
+    __tablename__ = "scheduled_tasks"
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    conversation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"), nullable=False)
+    project_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    prompt: Mapped[str] = mapped_column(Text, nullable=False)
+    schedule_type: Mapped[str] = mapped_column(String(16), nullable=False)  # once|interval|daily
+    run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    interval_minutes: Mapped[int | None] = mapped_column(Integer)
+    daily_time: Mapped[str | None] = mapped_column(String(5))
+    status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="active")  # active|paused|done
+    next_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _now()
+    updated_at: Mapped[datetime] = _now()
+
+    __table_args__ = (Index("ix_scheduled_tasks_due", "status", "next_run_at"),)
+
+
+class TaskRunRow(Base):
+    __tablename__ = "task_runs"
+    id: Mapped[uuid.UUID] = _pk()
+    task_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("scheduled_tasks.id", ondelete="CASCADE"), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)  # success|error|needs_approval
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    finished_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    message_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("messages.id", ondelete="SET NULL"))
+    summary: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
+
+    __table_args__ = (Index("ix_task_runs_task_started", "task_id", "started_at"),)
