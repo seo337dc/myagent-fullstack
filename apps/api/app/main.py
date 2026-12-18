@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.deps import close_state, init_state
 from app.errors import register_error_handlers
-from app.routers import chat, health, memories
+from app.routers import chat, health, memories, projects
 
 
 @asynccontextmanager
@@ -34,6 +34,7 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
     app.include_router(chat.router)
     app.include_router(memories.router)
+    app.include_router(projects.router)
     return app
 
 

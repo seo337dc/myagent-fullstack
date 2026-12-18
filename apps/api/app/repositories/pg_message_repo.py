@@ -42,6 +42,17 @@ class PostgresMessageRepository:
         self._conversation_id = str(conv_id)
         return self._conversation_id
 
+    async def create_conversation(self, type: str, title: str | None = None) -> str:
+        async with self.sessions() as s, s.begin():
+            conv = Conversation(user_id=await ensure_user_id(s), type=type, title=title)
+            s.add(conv)
+            await s.flush()
+            return str(conv.id)
+
+    async def delete_conversation(self, conversation_id: str) -> None:
+        async with self.sessions() as s, s.begin():  # messages·tool_calls·projects는 FK cascade로 함께 삭제
+            await s.execute(delete(Conversation).where(Conversation.id == uuid.UUID(conversation_id)))
+
     @staticmethod
     def _seed_rows(s, conv_id) -> None:
         base = datetime.now(UTC) - timedelta(hours=1)

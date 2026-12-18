@@ -23,6 +23,7 @@ from app.schemas.blocks import TableBlock, TextBlock
 from app.schemas.events import BlockEvent, Done, ErrorEvent, TextDelta, ToolResult, ToolStart, to_sse
 from app.schemas.messages import Message, MessagesPage, StopResponse, ToolCallSummary
 from app.services.memory_service import MemoryService
+from app.services.project_service import ProjectService, Thread
 from app.services.stream_registry import StreamRegistry
 from app.tools.registry import ToolRegistry
 
@@ -51,14 +52,23 @@ class StartedStream:
 
 class ChatService:
     def __init__(self, repo: MessageRepository, llm: LLMClient, tools: ToolRegistry,
-                 streams: StreamRegistry, settings: Settings, memory: MemoryService | None = None):
+                 streams: StreamRegistry, settings: Settings, memory: MemoryService | None = None,
+                 projects: ProjectService | None = None):
         self.repo, self.llm, self.tools, self.streams, self.settings = repo, llm, tools, streams, settings
         self.memory = memory
+        self.projects = projects
         self.background: set[asyncio.Task] = set()  # 답변 뒤 기억 추출 작업 (테스트에서 기다릴 수 있게)
 
     # ---------- A2 ----------
-    async def list_messages(self, before: str | None, limit: int) -> MessagesPage:
-        conv = await self.repo.get_main_conversation_id()
+    async def _thread(self, project_id: str | None, for_write: bool = False) -> Thread:
+        if self.projects:
+            return await self.projects.thread(project_id, for_write)
+        if project_id:
+            raise ApiError(404, "PROJECT_NOT_FOUND", "프로젝트를 찾을 수 없어요.")
+        return Thread(await self.repo.get_main_conversation_id())
+
+    async def list_messages(self, before: str | None, limit: int, project_id: str | None = None) -> MessagesPage:
+        conv = (await self._thread(project_id)).conversation_id
         cursor = decode_cursor(before) if before else None
         msgs, has_more = await self.repo.list_before(conv, cursor, limit)
         return MessagesPage(
@@ -68,7 +78,7 @@ class ChatService:
         )
 
     # ---------- A3 ----------
-    async def start_stream(self, text: str) -> StartedStream:
+    async def start_stream(self, text: str, project_id: str | None = None) -> StartedStream:
         text = text.strip()
         if not text:
             raise ApiError(400, "MESSAGE_EMPTY", "메시지를 입력해 주세요.")
@@ -77,7 +87,8 @@ class ChatService:
         if self.streams.busy():
             raise ApiError(409, "STREAM_IN_PROGRESS", "답변이 끝난 뒤 보내 주세요.")
 
-        conv = await self.repo.get_main_conversation_id()
+        thread = await self._thread(project_id, for_write=True)
+        conv = thread.conversation_id
         history, _ = await self.repo.list_before(conv, None, HISTORY_LIMIT)
 
         now = datetime.now(UTC)
@@ -89,6 +100,8 @@ class ChatService:
         await self.repo.add(conv, user)
         await self.repo.add(conv, bot)
         stop = self.streams.start(bot.id)
+        if thread.project and self.projects:
+            await self.projects.repo.touch(thread.project.id)  # 사이드바 최신순
 
         memories = []
         if self.memory:
@@ -96,7 +109,8 @@ class ChatService:
                 memories = await self.memory.search(text, k=5)
             except Exception:
                 memories = []  # 기억 검색이 실패해도 대화는 계속
-        llm_history = build_messages([*_to_llm(history), {"role": "user", "content": text}], memories)
+        llm_history = build_messages([*_to_llm(history), {"role": "user", "content": text}], memories,
+                                     project=thread.project)
         return StartedStream(user.id, bot.id, self._events(bot, llm_history, stop, text, user.id))
 
     async def _events(self, bot: Message, history: list[ChatMessage], stop: asyncio.Event,

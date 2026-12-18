@@ -14,14 +14,20 @@ Service = Annotated[ChatService, Depends(get_chat_service)]
 
 @router.get("/messages", response_model=MessagesPage)
 async def get_messages(svc: Service, before: str | None = None,
-                       limit: Annotated[int, Query(ge=1, le=50)] = 30) -> MessagesPage:
-    return await svc.list_messages(before, limit)
+                       limit: Annotated[int, Query(ge=1, le=50)] = 30,
+                       project_id: str | None = None) -> MessagesPage:
+    return await svc.list_messages(before, limit, project_id)
 
 
 @router.post("/stream", response_class=StreamingResponse,
              responses={200: {"content": {"text/event-stream": {}}, "description": "SSE 6종 이벤트"}})
 async def stream(body: StreamRequest, svc: Service) -> StreamingResponse:
-    started = await svc.start_stream(body.text)
+    return await sse_response(svc, body.text, body.project_id)
+
+
+async def sse_response(svc: ChatService, text: str, project_id: str | None) -> StreamingResponse:
+    """메인 대화와 프로젝트 대화(/api/projects/{id}/stream)가 같이 쓰는 SSE 응답."""
+    started = await svc.start_stream(text, project_id)
     return StreamingResponse(
         started.events,
         media_type="text/event-stream",

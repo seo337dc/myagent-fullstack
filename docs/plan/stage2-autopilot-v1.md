@@ -11,7 +11,8 @@
 - 사용자만 줄 수 있는 값(API 키, OAuth 클라이언트 시크릿)이 필요하면 가짜 구현 + .env.example 항목만 두고 넘어간다.
 
 ## 단계
-- [ ] S2-1 F2 프로젝트 BE: projects 테이블(Alembic 0002), 프로젝트별 대화 스레드, 프로젝트 CRUD API, 채팅 API에 project_id(없으면 메인 대화), 프로젝트별 지침(instructions)을 시스템 프롬프트에 주입, 테스트
+- [x] S2-1 F2 프로젝트 BE: projects 테이블(Alembic 0002), 프로젝트별 대화 스레드, 프로젝트 CRUD API, 채팅 API에 project_id(없으면 메인 대화), 프로젝트별 지침(instructions)을 시스템 프롬프트에 주입, 테스트
+  - 결과(2026-12-18 10:20 실행): pytest 69 passed(메모리 38 + Postgres 31), pnpm build 통과. 설계 design/stage2-s2-1-projects-v1.md
 - [ ] S2-2 F2 프로젝트 FE: 사이드바 프로젝트 목록·생성, /projects/[id] 채팅 화면(기존 ChatView 재사용), mock-api, 타입 생성
 - [ ] S2-3 F6 승인 카드 BE: 도구에 requires_approval, approvals 테이블, SSE 이벤트 approval_request, POST /api/approvals/{id} (approve/reject) 후 루프 재개, 예시 도구 send_email(가짜 발송), 테스트
 - [ ] S2-4 F6 승인 카드 FE: ApprovalCard(승인/거절, 처리 후 상태 표시), useChatStream에 이벤트 추가, mock 시나리오
@@ -21,3 +22,8 @@
 - [ ] S2-8 마무리: F1-05 긴 대화 요약(토큰 예산 초과 시 오래된 메시지 요약), F7 계정 연동은 설계 문서만(OAuth 키 필요), README·gen-types·docs/design/stage2-complete-v1.md, CHANGELOG
 
 ## 결정 기록
+- S2-1: 동시 답변은 앱 전체 1개 유지(단일 사용자, 단순함 우선).
+- S2-1: 보관(archive)된 프로젝트는 읽기 전용 → 새 질문 409 PROJECT_ARCHIVED. 삭제는 하드 삭제, 기억은 공통이라 유지.
+- S2-1: 대화 API는 두 길 모두 지원: /api/projects/{id}/messages·stream(REST 경로) + /api/chat/*의 project_id(기존 훅 재사용용).
+- S2-1: InMemory 메시지 저장소가 conversation_id를 무시하던 것을 대화별 분리로 수정.
+- 샌드박스: apt 권한이 없어 Postgres 17 + pgvector를 micromamba(conda-forge)로 /tmp/pgenv에 설치해 Postgres 테스트까지 실행.

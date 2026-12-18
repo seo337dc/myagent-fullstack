@@ -35,6 +35,7 @@ class MessagesPage(BaseModel):
 class StreamRequest(BaseModel):
     text: str
     client_id: str | None = None
+    project_id: str | None = None  # F2: 없으면 메인 대화
 
 
 class StopRequest(BaseModel):

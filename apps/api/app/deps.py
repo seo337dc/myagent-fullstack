@@ -5,6 +5,7 @@
   LLM_PROVIDER + 키 → 실제 LLM / 없음 → 가짜 LLM (+ 규칙 기반 기억 추출)
   OPENAI_API_KEY → 실제 임베딩 / 없음 → 가짜 임베딩
   TAVILY_API_KEY → 실제 웹 검색 / 없음 → 가짜 검색 결과
+  프로젝트(F2) 저장소도 DATABASE_URL을 따른다
 """
 from dataclasses import dataclass
 
@@ -21,8 +22,11 @@ from app.repositories.memory_repo import InMemoryMemoryRepository
 from app.repositories.message_repo import InMemoryMessageRepository
 from app.repositories.pg_memory_repo import PostgresMemoryRepository
 from app.repositories.pg_message_repo import PostgresMessageRepository
+from app.repositories.pg_project_repo import PostgresProjectRepository
+from app.repositories.project_repo import InMemoryProjectRepository
 from app.services.chat_service import ChatService
 from app.services.memory_service import MemoryService
+from app.services.project_service import ProjectService
 from app.services.stream_registry import StreamRegistry
 from app.tools.builtin import build_registry
 from app.web.search import build_searcher
@@ -32,6 +36,7 @@ from app.web.search import build_searcher
 class Services:
     chat: ChatService
     memory: MemoryService
+    projects: ProjectService
 
 
 def build_services(settings: Settings, engine: AsyncEngine | None = None) -> Services:
@@ -39,15 +44,18 @@ def build_services(settings: Settings, engine: AsyncEngine | None = None) -> Ser
         sessions = make_sessionmaker(engine)
         msg_repo = PostgresMessageRepository(sessions, seed=settings.seed_messages)
         mem_repo = PostgresMemoryRepository(sessions)
+        proj_repo = PostgresProjectRepository(sessions)
     else:
         msg_repo = InMemoryMessageRepository(seed=settings.seed_messages)
         mem_repo = InMemoryMemoryRepository()
+        proj_repo = InMemoryProjectRepository()
+    projects = ProjectService(proj_repo, msg_repo)
     llm = build_llm(settings)
     extractor = RuleExtractor() if isinstance(llm, FakeLLM) else LLMExtractor(llm)
     memory = MemoryService(mem_repo, build_embedder(settings), extractor, settings)
     chat = ChatService(repo=msg_repo, llm=llm, tools=build_registry(memory, build_searcher(settings)), streams=StreamRegistry(),
-                       settings=settings, memory=memory)
-    return Services(chat=chat, memory=memory)
+                       settings=settings, memory=memory, projects=projects)
+    return Services(chat=chat, memory=memory, projects=projects)
 
 
 def build_chat_service(settings: Settings, engine: AsyncEngine | None = None) -> ChatService:
@@ -58,6 +66,7 @@ def attach(app: FastAPI, services: Services, engine: AsyncEngine | None) -> None
     app.state.engine = engine
     app.state.chat_service = services.chat
     app.state.memory_service = services.memory
+    app.state.project_service = services.projects
 
 
 async def init_state(app: FastAPI, settings: Settings) -> None:
@@ -81,3 +90,7 @@ def get_chat_service(request: Request) -> ChatService:
 
 def get_memory_service(request: Request) -> MemoryService:
     return request.app.state.memory_service
+
+
+def get_project_service(request: Request) -> ProjectService:
+    return request.app.state.project_service
