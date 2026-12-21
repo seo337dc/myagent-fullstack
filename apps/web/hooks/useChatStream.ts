@@ -116,6 +116,7 @@ export function useChatStream(projectId?: string | null) {
         } else {
           const err = e as { code?: string; message?: string };
           patchAssistant(assistantId, (m) => ({ ...m, status: "error" }));
+          if (err.code === "APPROVAL_EXPIRED") setDecisions((d) => ({ ...d, [approvalId]: "expired" })); // 카드를 만료로 표시
           // 이미 처리된 요청(409)은 다시 시도해도 같으니 retry 불가
           setError({ code: err.code ?? "NETWORK_ERROR", message: err.message ?? "연결이 끊겼어요.", retryable: false, text: "" });
         }

@@ -186,18 +186,40 @@ class ChatService:
         bot.blocks.append(block)
         return ApprovalRequest(block_index=len(bot.blocks) - 1, block=block)
 
+    async def _expire_if_stale(self, a: Approval) -> Approval:
+        """F6: 승인 요청은 approval_ttl_hours 뒤 만료(expired). 읽을 때 게으르게(lazy) 처리 — 별도 스케줄러 불필요."""
+        ttl = timedelta(hours=self.settings.approval_ttl_hours)
+        if a.status != "pending" or datetime.now(UTC) - a.created_at <= ttl:
+            return a
+        done = await self.approvals.decide(a.id, "expired")
+        if done:  # 카드 상태도 expired로 (새로고침해도 만료로 보이게)
+            orig = await self.repo.get(a.message_id)
+            if orig:
+                for b in orig.blocks:
+                    if isinstance(b, ApprovalBlock) and b.approval_id == a.id:
+                        b.status = "expired"
+                await self.repo.update(orig)
+        return done or await self.approvals.get(a.id) or a
+
     async def list_approvals(self, status: ApprovalStatus | None = None) -> list[Approval]:
-        return await self.approvals.list(status) if self.approvals else []
+        if not self.approvals:
+            return []
+        if status in (None, "pending", "expired"):  # 만료 대상이 섞여 있을 수 있으니 전체를 훑어 정리
+            for a in await self.approvals.list("pending"):
+                await self._expire_if_stale(a)
+        return await self.approvals.list(status)
 
     async def get_approval(self, approval_id: str) -> Approval:
         a = await self.approvals.get(approval_id) if self.approvals else None
         if not a:
             raise ApiError(404, "APPROVAL_NOT_FOUND", "승인 요청을 찾을 수 없어요.")
-        return a
+        return await self._expire_if_stale(a)
 
     async def decide_approval(self, approval_id: str, decision: str) -> StartedStream:
         """승인/거절 → 승인이면 도구 실행 → 결과(또는 거절)를 LLM에게 알리고 새 답변 스트림으로 이어간다."""
         a = await self.get_approval(approval_id)
+        if a.status == "expired":
+            raise ApiError(409, "APPROVAL_EXPIRED", "승인 요청이 만료됐어요. 다시 요청해 주세요.")
         if a.status != "pending":
             raise ApiError(409, "APPROVAL_ALREADY_DECIDED", "이미 처리된 요청이에요.")
         if self.streams.busy():

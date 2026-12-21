@@ -6,7 +6,7 @@ type Store = {
   messages: Message[]; // 메인 대화
   projects: Project[]; // F2
   threads: Record<string, Message[]>; // 프로젝트 id → 그 프로젝트의 대화
-  approvals: Record<string, { messageId: string; thread: Message[]; summary: string; status: "pending" | "approved" | "rejected" }>; // F6
+  approvals: Record<string, { messageId: string; thread: Message[]; summary: string; status: "pending" | "approved" | "rejected" | "expired" }>; // F6
   streaming: Set<string>;
   stopped: Set<string>;
 };

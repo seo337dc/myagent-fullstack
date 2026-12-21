@@ -458,7 +458,7 @@ export interface components {
              * @default pending
              * @enum {string}
              */
-            status: "pending" | "approved" | "rejected";
+            status: "pending" | "approved" | "rejected" | "expired";
         };
         /** ApprovalDecision */
         ApprovalDecision: {
@@ -491,7 +491,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "pending" | "approved" | "rejected";
+            status: "pending" | "approved" | "rejected" | "expired";
             /**
              * Created At
              * Format: date-time
@@ -1526,7 +1526,7 @@ export interface operations {
     list_approvals_api_approvals_get: {
         parameters: {
             query?: {
-                status?: ("pending" | "approved" | "rejected") | null;
+                status?: ("pending" | "approved" | "rejected" | "expired") | null;
             };
             header?: never;
             path?: never;

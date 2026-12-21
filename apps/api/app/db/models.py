@@ -127,7 +127,7 @@ class ApprovalRow(Base):
     tool: Mapped[str] = mapped_column(Text, nullable=False)
     input: Mapped[dict] = mapped_column(JSONB, nullable=False)
     summary: Mapped[str] = mapped_column(Text, nullable=False)
-    status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="pending")  # pending|approved|rejected
+    status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="pending")  # pending|approved|rejected|expired
     context: Mapped[list] = mapped_column(JSONB, nullable=False)
     created_at: Mapped[datetime] = _now()
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

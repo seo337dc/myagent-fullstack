@@ -40,7 +40,7 @@ class ApprovalBlock(BaseModel):
     tool: str
     summary: str
     details: dict[str, str] = {}
-    status: Literal["pending", "approved", "rejected"] = "pending"
+    status: Literal["pending", "approved", "rejected", "expired"] = "pending"
 
 
 class PageBlock(BaseModel):

@@ -82,3 +82,22 @@ async def test_approval_in_project_thread(client):
     msgs = (await client.get(f"/api/projects/{p['id']}/messages")).json()["messages"]
     assert [m["role"] for m in msgs] == ["user", "assistant", "assistant"]  # 승인 뒤 답변은 같은 프로젝트 대화에
     assert _outbox(client)[0]["to"] == "a@b.co"
+
+
+async def test_expired_approval_cannot_be_decided(client, monkeypatch):
+    """F6: 24시간(approval_ttl_hours) 지난 요청은 expired — 승인해도 도구가 실행되지 않는다."""
+    block = dict(await _ask(client))["approval_request"]["block"]
+    aid = block["approval_id"]
+    monkeypatch.setattr(client.app.state.chat_service.settings, "approval_ttl_hours", 0)
+    r = await client.post(f"/api/approvals/{aid}", json={"decision": "approve"})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "APPROVAL_EXPIRED"
+    assert _outbox(client) == []
+    assert (await client.get(f"/api/approvals/{aid}")).json()["status"] == "expired"
+    msgs = (await client.get("/api/chat/messages")).json()["messages"]
+    assert next(b for m in msgs for b in m["blocks"] if b["type"] == "approval")["status"] == "expired"
+    assert (await client.get("/api/approvals", params={"status": "pending"})).json()["items"] == []
+
+
+async def test_fresh_approval_not_expired(client):
+    block = dict(await _ask(client))["approval_request"]["block"]
+    assert (await client.get(f"/api/approvals/{block['approval_id']}")).json()["status"] == "pending"

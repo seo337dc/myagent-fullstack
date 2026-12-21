@@ -6,7 +6,7 @@ from pydantic import BaseModel
 
 from app.llm.base import ChatMessage, ToolCall
 
-ApprovalStatus = Literal["pending", "approved", "rejected"]
+ApprovalStatus = Literal["pending", "approved", "rejected", "expired"]
 
 
 class Approval(BaseModel):

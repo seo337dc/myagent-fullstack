@@ -16,7 +16,9 @@
   - 결과(2026-12-21 09:45 실행): pytest 129 통과(메모리+Postgres, 패널 테스트 12), Alembic 0007 up/down 확인, pnpm build 통과(/home, mock-api/panels), gen-types. 메모 design/stage3-s3-2-panels-v1.md
 - [x] S3-3 F10 브라우저 에이전트: 설계 문서 + 최소 골격(BrowserDriver 인터페이스, FakeBrowserDriver, browser_task 도구, 진행 스크린샷 SSE 이벤트 자리, 결제 단계는 F6 승인으로), 실제 Playwright는 선택 설치로 문서화, 테스트
   - 결과(2026-12-21 10:30 실행): pytest 138 통과(메모리+Postgres, 브라우저 테스트 9), pnpm build 통과, DB 변경 없음. 메모 design/stage3-s3-3-browser-v1.md
-- [ ] S3-4 마무리: F6 승인 24시간 만료 보완(명세 항목), README·gen-types·docs/design/stage3-complete-v1.md, CHANGELOG
+- [x] S3-4 마무리: F6 승인 24시간 만료 보완(명세 항목), README·gen-types·docs/design/stage3-complete-v1.md, CHANGELOG
+  - 결과(2026-12-21 10:50 실행): pytest 142 통과(메모리+Postgres), pnpm build 통과, DB 스키마 변경 없음(status 문자열에 expired 추가). 메모 design/stage3-complete-v1.md
+- [ ] S3-5 페이지 공개/비공개 공유 토글(F12 후속): pages.is_public(Alembic 0008), PATCH /api/pages/{id}, 비공개면 /html 404, 페이지 화면에 토글
 
 ## 결정 기록
 - S3-1: 페이지 카드(PageBlock)는 LLM이 respond로 쓰지 않고, page_create 성공 시 서버가 답변 끝에 붙임(지어낸 page_id 방지). 범용 장치: ToolOutput.blocks → 루프가 최종 블록 뒤에 방출.
@@ -28,6 +30,8 @@
 - 샌드박스(2026-12-21): /tmp 초기화 → micromamba linux-aarch64로 /tmp/pgenv 재설치, initdb /tmp/pgdata.
 
 - S3-3: 결제는 browser_pay 도구 분리 + F6 승인 재사용. 진행 이벤트는 도구 종료 후 일괄(실시간 스트리밍·스크린샷 표시·로그인 보안 폼은 이후 과제). 실제 Playwright는 선택 설치+자리만.
+
+- S3-4: 만료는 별도 스케줄러 없이 읽을 때(get/list/decide) 게으르게 처리. TTL은 APPROVAL_TTL_HOURS(기본 24). 만료 카드는 새로고침해도 '만료됨'으로 남음, 승인 시도는 409 APPROVAL_EXPIRED.
 
 ## 재개 기록 (2026-12-21 09:44 KST)
 - 사용자 "오늘 다시 마저 진행. 4시간 동안 혼자 계속 작업해" → 13:50 KST까지 오토파일럿 재개. 이후 시간이 남으면 S3-5 페이지 공개/비공개 공유 토글 추가.

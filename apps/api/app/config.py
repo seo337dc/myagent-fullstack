@@ -29,6 +29,7 @@ class Settings(BaseSettings):
 
     # 기억 (F3)
     embedding_model: str = "text-embedding-3-small"
+    approval_ttl_hours: float = 24  # F6 승인 요청 유효 시간 (지나면 expired)
     memory_min_score: float = 0.3  # 검색 결과로 인정할 최소 유사도
     memory_dedupe_score: float = 0.9  # 이 이상 비슷하면 같은 기억으로 보고 갱신
     skill_min_score: float = 0.3  # 스킬 자동 로드 최소 유사도 (F9)
