@@ -218,6 +218,7 @@ class ChatService:
         if status == "approved":
             pre.append(ToolStart(id=a.tool_call_id, name=a.tool, input_summary=a.summary))
             ok, out = await self.tools.run(a.tool, a.input)
+            pre.extend(ev.model_copy(update={"id": a.tool_call_id}) for ev in out.events)
             pre.append(ToolResult(id=a.tool_call_id, status="success" if ok else "error", summary=out.summary))
             content, is_error = out.content, not ok
         else:

@@ -66,6 +66,20 @@ class FakeLLM:
             if last.get("is_error"):
                 return _respond({"type": "text", "text": f"패널을 만들지 못했어요. {last['content']}"})
             return _respond({"type": "text", "text": f"홈에 패널을 추가했어요. {last['content']}"})
+        if "브라우저" in text:
+            if not last:
+                m = re.search(r"https?://\S+", text)
+                return _call("browser_task", goal=re.sub(r"https?://\S+", "", text).strip() or text,
+                             start_url=m.group(0) if m else "https://example.com")
+            if last["name"] == "browser_task" and "결제 단계에서 멈췄다" in last["content"] and not last.get("is_error"):
+                return _call("browser_pay", merchant="example.com", amount=12000)
+            if last.get("is_error"):
+                return _respond({"type": "text", "text": f"브라우저 작업을 못 했어요. {last['content']}"})
+            if last["name"] == "browser_pay":
+                if "거절" in last["content"]:
+                    return _respond({"type": "text", "text": "알겠어요, 결제는 하지 않았어요."})
+                return _respond({"type": "text", "text": f"결제까지 끝냈어요. {last['content']}"})
+            return _respond({"type": "text", "text": "브라우저 작업을 마쳤어요."})
         if "날씨" in text:
             if not last:
                 return _call("web_search", query="서울 이번 주말 날씨")

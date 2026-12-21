@@ -42,6 +42,9 @@ class Settings(BaseSettings):
     scheduler_enabled: bool = True
     scheduler_tick_seconds: float = 20.0
 
+    # 브라우저 에이전트 (F10): fake(기본) | playwright(선택 설치)
+    browser_driver: str = "fake"
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

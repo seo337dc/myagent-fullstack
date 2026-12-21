@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from app.services.page_service import PageService
     from app.services.task_service import TaskService
     from app.services.panel_service import PanelService
+    from app.browser.driver import BrowserDriver
 
 
 class NoInput(BaseModel):
@@ -112,6 +113,66 @@ def register_panel_tool(reg: ToolRegistry, panels: "PanelService") -> None:
         every = f"{p.refresh_minutes}분마다 갱신" if p.refresh_minutes else "자동 갱신 없음"
         return ToolOutput(f"홈에 패널을 만들었다: {p.title} ({every}). 첫 값은 잠시 뒤 홈(/home)에 보인다.",
                           f"패널 만듦 · {every}")
+
+
+class BrowserTaskInput(BaseModel):
+    goal: str = Field(min_length=1, max_length=500, description="브라우저로 할 일 (예: 이 상품 가격 확인해 줘)")
+    start_url: str = Field(pattern=r"^https?://", description="시작할 사이트 주소 (http/https)")
+
+
+class BrowserPayInput(BaseModel):
+    merchant: str = Field(min_length=1, max_length=100, description="결제할 곳 (사이트 도메인)")
+    amount: int = Field(gt=0, le=10_000_000, description="결제 금액 (원)")
+
+
+def register_browser_tools(reg: ToolRegistry, driver: "BrowserDriver") -> None:
+    """브라우저 에이전트 도구 (F10). 조작은 browser_task, 결제는 반드시 browser_pay (F6 승인 필요)."""
+    from app.browser.driver import BrowserUnavailable
+    from app.browser.fake import FakeBrowserDriver
+    from app.schemas.events import BrowserProgress
+    from app.web.fetch import _check_public
+
+    reg.browser = driver  # type: ignore[attr-defined]  # 테스트에서 가짜 드라이버 기록을 확인
+
+    @reg.tool("browser_task", "실제 브라우저로 사이트를 열어 목표를 수행한다(조회·탐색). 단계마다 진행 상황이 화면에 보인다. "
+              "결제 단계에 닿으면 멈추고 알려 준다 — 그때는 browser_pay를 호출해 사용자 승인을 받는다. "
+              "로그인이 필요하면 비밀번호를 대화에서 묻지 말고 사용자에게 보안 폼이 필요하다고 안내한다.",
+              BrowserTaskInput, lambda a: f"브라우저: {a.goal[:30]}")
+    async def browser_task(a: BrowserTaskInput) -> ToolOutput:
+        if not isinstance(driver, FakeBrowserDriver):
+            try:
+                await _check_public(a.start_url)  # 사설망 차단 (SSRF)
+            except FetchError as e:
+                raise ToolFailed(str(e)) from e
+        events: list = []
+        lines: list[str] = []
+        pay = None
+        try:
+            async for st in driver.run(a.goal, a.start_url):
+                events.append(BrowserProgress(id="", step=len(events) + 1, kind=st.kind, description=st.description,
+                                              url=st.url, screenshot=st.screenshot))
+                lines.append(f"{len(events)}. {st.description}")
+                if st.kind == "payment":
+                    pay = st
+                if len(events) >= 30:
+                    break
+        except BrowserUnavailable as e:
+            raise ToolFailed(str(e)) from e
+        body = "\n".join(lines)
+        if pay:
+            return ToolOutput(f"{body}\n\n결제 단계에서 멈췄다: {pay.merchant}, {pay.amount:,}원. "
+                              "사용자 승인 후 browser_pay(merchant, amount)로 결제한다.",
+                              f"{len(events)}단계 · 결제 대기", events=events)
+        return ToolOutput(body, f"{len(events)}단계 진행", events=events)
+
+    @reg.tool("browser_pay", "브라우저 결제를 실행한다. 돈이 나가므로 사용자가 승인 카드에서 승인해야만 실행된다.",
+              BrowserPayInput, lambda a: f"{a.merchant}에 {a.amount:,}원 결제", requires_approval=True)
+    async def browser_pay(a: BrowserPayInput) -> ToolOutput:
+        try:
+            msg = await driver.pay(a.merchant, a.amount)
+        except BrowserUnavailable as e:
+            raise ToolFailed(str(e)) from e
+        return ToolOutput(msg, f"{a.amount:,}원 결제됨")
 
 
 def register_skill_tool(reg: ToolRegistry, skills: "SkillService") -> None:

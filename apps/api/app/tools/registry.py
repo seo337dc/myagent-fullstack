@@ -16,6 +16,7 @@ class ToolOutput:
     content: str  # LLM에게 돌려줄 결과
     summary: str  # 화면 진행 카드에 보일 한 줄 ("5건 찾음")
     blocks: list[Any] = field(default_factory=list)  # 답변 끝에 서버가 붙일 카드 (F12 PageBlock 등)
+    events: list[Any] = field(default_factory=list)  # 결과 직전에 흘려보낼 진행 이벤트 (F10 BrowserProgress, id는 루프가 채움)
 
 
 class ToolFailed(Exception):

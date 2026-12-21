@@ -35,6 +35,16 @@ class ApprovalRequest(BaseModel):
     block: ApprovalBlock
 
 
+class BrowserProgress(BaseModel):
+    """F10: 브라우저 에이전트가 한 단계 진행할 때마다. screenshot은 data URL(없으면 생략). 저장하지 않는 일회성 이벤트."""
+    id: str  # tool_call id (진행 카드와 묶임)
+    step: int
+    kind: str
+    description: str
+    url: str | None = None
+    screenshot: str | None = None
+
+
 class Done(BaseModel):
     message_id: str
     status: Literal["complete", "stopped", "partial"]
@@ -52,11 +62,12 @@ EVENT_NAMES: dict[type[BaseModel], str] = {
     TextDelta: "text_delta",
     BlockEvent: "block",
     ApprovalRequest: "approval_request",
+    BrowserProgress: "browser_progress",
     Done: "done",
     ErrorEvent: "error",
 }
 
-AgentEvent = ToolStart | ToolResult | TextDelta | BlockEvent | ApprovalRequest | Done | ErrorEvent
+AgentEvent = ToolStart | ToolResult | TextDelta | BlockEvent | ApprovalRequest | BrowserProgress | Done | ErrorEvent
 
 
 def to_sse(evt: BaseModel) -> str:

@@ -1,6 +1,7 @@
 # 변경 기록
 
 ## 2026-12-21 (3단계 재개)
+- S3-3 F10 브라우저 에이전트 골격: BrowserDriver/Fake/Playwright 자리, browser_task·browser_pay(F6 승인), SSE browser_progress, pytest 138
 - S3-2 F11 Home 패널 BE+FE (Alembic 0007 panels, PanelService, Scheduler extra 작업으로 주기 갱신, /api/panels CRUD+refresh, panel_create 도구, /home 카드 그리드, mock-api/panels). pytest 129개, pnpm build 통과 (design/stage3-s3-2-panels-v1.md)
 
 ## 2026-12-18 (3단계)

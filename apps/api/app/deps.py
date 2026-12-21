@@ -42,7 +42,8 @@ from app.services.project_service import ProjectService
 from app.services.skill_service import SkillService
 from app.services.stream_registry import StreamRegistry
 from app.services.task_service import Scheduler, TaskService
-from app.tools.builtin import build_registry, register_page_tool, register_panel_tool, register_schedule_tool, register_skill_tool
+from app.browser.factory import build_browser
+from app.tools.builtin import build_registry, register_browser_tools, register_page_tool, register_panel_tool, register_schedule_tool, register_skill_tool
 from app.web.search import build_searcher
 
 
@@ -93,6 +94,7 @@ def build_services(settings: Settings, engine: AsyncEngine | None = None) -> Ser
     register_skill_tool(registry, skills)
     register_page_tool(registry, pages)
     register_panel_tool(registry, panels)
+    register_browser_tools(registry, build_browser(settings))
     register_schedule_tool(registry, tasks)  # 도구 ↔ 서비스가 서로 필요해서 만든 뒤에 연결
     return Services(chat=chat, memory=memory, projects=projects, tasks=tasks, skills=skills, pages=pages, panels=panels)
 

@@ -14,7 +14,7 @@ from dataclasses import dataclass
 
 from app.llm.base import ChatMessage, LLMClient, LLMError, ToolCall
 from app.schemas.blocks import Block, TextBlock
-from app.schemas.events import AgentEvent, BlockEvent, ErrorEvent, TextDelta, ToolResult, ToolStart
+from app.schemas.events import AgentEvent, BrowserProgress, BlockEvent, ErrorEvent, TextDelta, ToolResult, ToolStart
 from app.tools.registry import ToolRegistry
 
 
@@ -87,6 +87,8 @@ async def run_agent(
                 return
             yield ToolStart(id=call.id, name=call.name, input_summary=tools.summarize(call.name, call.input))
             ok, out = await tools.run(call.name, call.input)
+            for ev in out.events:
+                yield ev.model_copy(update={"id": call.id})
             yield ToolResult(id=call.id, status="success" if ok else "error", summary=out.summary)
             messages.append({
                 "role": "tool", "tool_call_id": call.id, "name": call.name,
