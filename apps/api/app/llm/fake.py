@@ -34,6 +34,21 @@ def _schedule_call(text: str) -> LLMResponse:
     return _call("schedule_create", name=name, prompt=text, schedule_type="daily", daily_time=f"{hh:02d}:00")
 
 
+def _panel_call(text: str) -> LLMResponse:
+    """"서울 날씨 패널 만들어 줘" / "30분마다" / "2시간마다" / "자동 갱신 없이" 정도만 알아듣는 가짜 파서."""
+    every: int | None = 60
+    if m := re.search(r"(\d+)\s*분\s*마다", text):
+        every = max(15, int(m.group(1)))
+    elif m := re.search(r"(\d+)\s*시간\s*마다", text):
+        every = int(m.group(1)) * 60
+    if "갱신 없" in text or "수동" in text:
+        every = None
+    topic = re.sub(r"\d+\s*(분|시간)\s*마다|자동 갱신 없이|수동으로|홈 화면에|홈에", " ", text)
+    topic = re.sub(r"\s*(홈에|홈 화면에)?\s*(패널|위젯)(로|을|를)?\s*(만들어|추가해)\s*(줘|주세요)?[.!]?\s*", " ", topic)
+    topic = re.sub(r"\s+", " ", topic).strip() or "새 패널"
+    return _call("panel_create", title=topic[:60], prompt=topic, refresh_minutes=every)
+
+
 class FakeLLM:
     async def complete(self, messages: list[ChatMessage], tools: list[ToolSpec]) -> LLMResponse:
         last_user = max(i for i, m in enumerate(messages) if m["role"] == "user")
@@ -45,6 +60,12 @@ class FakeLLM:
             raise LLMError("LLM_UNAVAILABLE", "AI 응답을 받지 못했어요. 다시 시도해 주세요.")
         if "반복" in text:
             return _call("get_current_time")
+        if ("패널" in text or "위젯" in text) and ("만들" in text or "추가" in text):
+            if not last:
+                return _panel_call(text)
+            if last.get("is_error"):
+                return _respond({"type": "text", "text": f"패널을 만들지 못했어요. {last['content']}"})
+            return _respond({"type": "text", "text": f"홈에 패널을 추가했어요. {last['content']}"})
         if "날씨" in text:
             if not last:
                 return _call("web_search", query="서울 이번 주말 날씨")

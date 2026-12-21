@@ -197,3 +197,25 @@ class PageRow(Base):
     updated_at: Mapped[datetime] = _now()
 
     __table_args__ = (Index("ix_pages_user_created", "user_id", "created_at"),)
+
+
+class PanelRow(Base):
+    """F11 Home 패널 (Alembic 0007). prompt를 refresh_minutes마다 에이전트로 돌려 blocks(JSONB)에 저장."""
+    __tablename__ = "panels"
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    title: Mapped[str] = mapped_column(String(60), nullable=False)
+    prompt: Mapped[str] = mapped_column(Text, nullable=False)
+    refresh_minutes: Mapped[int | None] = mapped_column(Integer)  # NULL = 자동 갱신 안 함
+    blocks: Mapped[list] = mapped_column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="pending")  # pending|ok|error
+    error: Mapped[str | None] = mapped_column(Text)
+    last_refreshed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    next_refresh_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _now()
+    updated_at: Mapped[datetime] = _now()
+
+    __table_args__ = (
+        Index("ix_panels_user_created", "user_id", "created_at"),
+        Index("ix_panels_due", "next_refresh_at"),
+    )

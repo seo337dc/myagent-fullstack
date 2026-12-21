@@ -1,5 +1,8 @@
 # 변경 기록
 
+## 2026-12-21 (3단계 재개)
+- S3-2 F11 Home 패널 BE+FE (Alembic 0007 panels, PanelService, Scheduler extra 작업으로 주기 갱신, /api/panels CRUD+refresh, panel_create 도구, /home 카드 그리드, mock-api/panels). pytest 129개, pnpm build 통과 (design/stage3-s3-2-panels-v1.md)
+
 ## 2026-12-18 (3단계)
 - S3-1 F12 페이지 생성 BE+FE (Alembic 0006 pages, HTML 정리, page_create 도구 → page 카드, /api/pages, /p·/p/[id] sandbox iframe, mock-api/pages). pytest 117개, pnpm build 통과 (plan/stage3-autopilot-v1.md, design/stage3-s3-1-pages-v1.md)
 

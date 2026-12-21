@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from app.services.skill_service import SkillService
     from app.services.page_service import PageService
     from app.services.task_service import TaskService
+    from app.services.panel_service import PanelService
 
 
 class NoInput(BaseModel):
@@ -83,6 +84,34 @@ def register_page_tool(reg: ToolRegistry, pages: "PageService") -> None:
         note = f" (위험한 태그·속성 {removed}개 정리)" if removed else ""
         return ToolOutput(f"페이지를 만들었다: {p.title} → {p.url}{note}", f"페이지 생성됨{note}",
                           blocks=[PageBlock(page_id=p.id, title=p.title, url=p.url)])
+
+
+class PanelCreateInput(BaseModel):
+    title: str = Field(min_length=1, max_length=60, description="카드 제목 (예: 서울 날씨)")
+    prompt: str = Field(min_length=1, max_length=1000, description="갱신 때마다 에이전트가 답할 질문 (예: 서울 지금 날씨와 기온)")
+    refresh_minutes: int | None = Field(default=60, ge=15, le=1440,
+                                        description="자동 갱신 간격(분, 15~1440). 자동 갱신이 필요 없으면 null")
+
+
+def register_panel_tool(reg: ToolRegistry, panels: "PanelService") -> None:
+    """Home 패널 도구 (F11). 사용자가 '홈에 ~ 패널/위젯 만들어 줘'라고 할 때."""
+    from app.errors import ApiError
+    from app.schemas.panels import PanelCreate
+    from app.services.task_service import IN_TASK
+
+    @reg.tool("panel_create", "홈 화면에 계속 바뀌는 값(날씨·환율·일정 등)을 보여 주는 패널을 만든다. "
+              "정한 주기마다 질문을 다시 실행해 값을 갱신한다. 첫 값은 잠시 뒤 채워진다.",
+              PanelCreateInput, lambda a: f"홈 패널 만들기: {a.title}")
+    async def panel_create(a: PanelCreateInput) -> ToolOutput:
+        if IN_TASK.get():
+            raise ToolFailed("예약 작업·패널 갱신 안에서는 새 패널을 만들 수 없어요.")
+        try:
+            p = await panels.create(PanelCreate(title=a.title, prompt=a.prompt, refresh_minutes=a.refresh_minutes))
+        except ApiError as e:
+            raise ToolFailed(e.message) from e
+        every = f"{p.refresh_minutes}분마다 갱신" if p.refresh_minutes else "자동 갱신 없음"
+        return ToolOutput(f"홈에 패널을 만들었다: {p.title} ({every}). 첫 값은 잠시 뒤 홈(/home)에 보인다.",
+                          f"패널 만듦 · {every}")
 
 
 def register_skill_tool(reg: ToolRegistry, skills: "SkillService") -> None:

@@ -17,6 +17,7 @@ export function Sidebar() {
   return (
     <aside className="hidden w-56 shrink-0 flex-col gap-1 border-r border-neutral-200 bg-white p-3 md:flex">
       <div className="mb-4 px-3 py-2 text-base font-bold">◎ MyAgent</div>
+      {link("/home", "🏠 홈")}
       {link("/", "💬 대화")}
       {link("/memory", "🧠 기억")}
       {link("/tasks", "⏰ 예약 작업")}
