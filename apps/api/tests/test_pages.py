@@ -36,10 +36,19 @@ async def test_page_create_tool_adds_page_block(client):
     assert [p["id"] for p in items] == [block["page_id"]] and "html" not in items[0]
     page = (await client.get(f"/api/pages/{block['page_id']}")).json()
     assert "<h1>" in page["html"] and "<script" not in page["html"] and "<meta" not in page["html"]
+    assert page["is_public"] is False
+    assert (await client.get(f"/api/pages/{block['page_id']}/html")).status_code == 404  # 기본 비공개
+    up = await client.patch(f"/api/pages/{block['page_id']}", json={"is_public": True})
+    assert up.status_code == 200 and up.json()["is_public"] is True
     raw = await client.get(f"/api/pages/{block['page_id']}/html")
     assert raw.status_code == 200 and raw.headers["content-type"].startswith("text/html")
     assert "sandbox" in raw.headers["content-security-policy"]
 
+    off = await client.patch(f"/api/pages/{block['page_id']}", json={"is_public": False})
+    assert off.json()["is_public"] is False
+    assert (await client.get(f"/api/pages/{block['page_id']}/html")).status_code == 404
+    assert (await client.patch("/api/pages/not-a-uuid", json={"is_public": True})).status_code == 404
+    assert (await client.patch(f"/api/pages/{block['page_id']}", json={})).status_code == 422
     assert (await client.delete(f"/api/pages/{block['page_id']}")).status_code == 204
     assert (await client.get(f"/api/pages/{block['page_id']}")).status_code == 404
     assert (await client.delete(f"/api/pages/{block['page_id']}")).status_code == 404

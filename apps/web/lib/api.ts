@@ -164,6 +164,12 @@ export async function getPage(id: string): Promise<Page> {
   return json(await fetch(`${API_URL}/pages/${id}`));
 }
 
+export async function setPagePublic(id: string, is_public: boolean): Promise<Page> {
+  return json(await fetch(`${API_URL}/pages/${id}`, {
+    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_public }),
+  }));
+}
+
 export async function deletePage(id: string): Promise<void> {
   const res = await fetch(`${API_URL}/pages/${id}`, { method: "DELETE" });
   if (!res.ok) await json(res);

@@ -352,7 +352,8 @@ export interface paths {
         delete: operations["delete_page_api_pages__page_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Update Page */
+        patch: operations["update_page_api_pages__page_id__patch"];
         trace?: never;
     };
     "/api/pages/{page_id}/html": {
@@ -634,6 +635,11 @@ export interface components {
             /** Url */
             url: string;
             /**
+             * Is Public
+             * @default false
+             */
+            is_public: boolean;
+            /**
              * Created At
              * Format: date-time
              */
@@ -677,6 +683,11 @@ export interface components {
             /** Url */
             url: string;
             /**
+             * Is Public
+             * @default false
+             */
+            is_public: boolean;
+            /**
              * Created At
              * Format: date-time
              */
@@ -686,6 +697,11 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** PageUpdate */
+        PageUpdate: {
+            /** Is Public */
+            is_public: boolean;
         };
         /** Panel */
         Panel: {
@@ -2017,6 +2033,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_page_api_pages__page_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                page_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page"];
+                };
             };
             /** @description Validation Error */
             422: {

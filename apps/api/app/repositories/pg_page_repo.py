@@ -1,7 +1,7 @@
 """Postgres 페이지 저장소 (Alembic 0006)."""
 import uuid
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.db.models import PageRow
@@ -10,8 +10,8 @@ from app.schemas.pages import Page
 
 
 def _to_model(r: PageRow) -> Page:
-    return Page(id=str(r.id), title=r.title, html=r.html, url=f"/p/{r.id}",
-                created_at=r.created_at, updated_at=r.updated_at)
+    return Page(id=str(r.id), title=r.title, html=r.html, url=f"/p/{r.id}", is_public=r.is_public,
+                                created_at=r.created_at, updated_at=r.updated_at)
 
 
 def _uuid(s: str) -> uuid.UUID | None:
@@ -52,6 +52,20 @@ class PostgresPageRepository:
             await s.flush()
             await s.refresh(row)
             return _to_model(row)
+
+    async def set_public(self, page_id, is_public):
+        pid = _uuid(page_id)
+        if pid is None:
+            return None
+        async with self.sessions() as s, s.begin():
+            r = await s.get(PageRow, pid)
+            if not r:
+                return None
+            r.is_public = is_public
+            r.updated_at = func.now()
+            await s.flush()
+            await s.refresh(r)
+            return _to_model(r)
 
     async def delete(self, page_id):
         pid = _uuid(page_id)

@@ -22,7 +22,7 @@ export function pickScenario(text: string): Step[] {
     const now = new Date().toISOString();
     const title = text.replace(/\s*(웹)?페이지(로|를)?\s*만들어\s*(줘|주세요)?[.!]?\s*/, " ").trim() || "새 페이지";
     const html = `<!doctype html><html><head><meta charset="utf-8"><style>body{font-family:sans-serif;max-width:720px;margin:2rem auto;padding:0 1rem}</style></head><body><h1>${title}</h1><p>가짜 서버가 만든 예시 페이지예요.</p><ul><li>1일차: 도착</li><li>2일차: 시내 구경</li><li>3일차: 출발</li></ul></body></html>`;
-    pageStore.pages.push({ id, title, html, url: `/p/${id}`, created_at: now, updated_at: now });
+    pageStore.pages.push({ id, title, html, url: `/p/${id}`, is_public: false, created_at: now, updated_at: now });
     return [
       { kind: "tool", name: "page_create", input: `페이지 만들기: ${title}`, result: "페이지 생성됨", ms: 900 },
       { kind: "text", text: "페이지를 만들었어요. 아래 카드를 눌러 열어 보세요." },

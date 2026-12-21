@@ -24,6 +24,12 @@ class PageService:
             raise ApiError(404, "NOT_FOUND", "페이지를 찾을 수 없어요.")
         return p
 
+    async def set_public(self, page_id: str, is_public: bool) -> Page:
+        p = await self.repo.set_public(page_id, is_public)
+        if not p:
+            raise ApiError(404, "NOT_FOUND", "페이지를 찾을 수 없어요.")
+        return p
+
     async def delete(self, page_id: str) -> None:
         if not await self.repo.delete(page_id):
             raise ApiError(404, "NOT_FOUND", "페이지를 찾을 수 없어요.")

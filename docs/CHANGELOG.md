@@ -1,6 +1,7 @@
 # 변경 기록
 
 ## 2026-12-21 (3단계 재개)
+- S3-5 페이지 공개/비공개 토글: Alembic 0008 pages.is_public(기본 비공개), PATCH /api/pages/{id}, 비공개 /html 404, /p/[id] 토글·링크 복사. pytest 142, pnpm build 통과 (design/stage3-s3-5-page-share-v1.md)
 - S3-4 마무리: F6 승인 24시간 만료(expired, APPROVAL_EXPIRED 409, 게으른 처리), README, gen-types, design/stage3-complete-v1.md. pytest 140+, pnpm build 통과
 - S3-3 F10 브라우저 에이전트 골격: BrowserDriver/Fake/Playwright 자리, browser_task·browser_pay(F6 승인), SSE browser_progress, pytest 138
 - S3-2 F11 Home 패널 BE+FE (Alembic 0007 panels, PanelService, Scheduler extra 작업으로 주기 갱신, /api/panels CRUD+refresh, panel_create 도구, /home 카드 그리드, mock-api/panels). pytest 129개, pnpm build 통과 (design/stage3-s3-2-panels-v1.md)

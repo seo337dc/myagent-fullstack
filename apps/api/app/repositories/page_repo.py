@@ -10,6 +10,7 @@ class PageRepository(Protocol):
     async def list_all(self) -> list[Page]: ...
     async def get(self, page_id: str) -> Page | None: ...
     async def add(self, title: str, html: str) -> Page: ...
+    async def set_public(self, page_id: str, is_public: bool) -> Page | None: ...
     async def delete(self, page_id: str) -> bool: ...
 
 
@@ -28,6 +29,14 @@ class InMemoryPageRepository:
         pid = str(uuid.uuid4())
         p = Page(id=pid, title=title, html=html, url=f"/p/{pid}", created_at=now, updated_at=now)
         self._rows[pid] = p
+        return p
+
+    async def set_public(self, page_id, is_public):
+        p = self._rows.get(page_id)
+        if not p:
+            return None
+        p = p.model_copy(update={"is_public": is_public, "updated_at": datetime.now(UTC)})
+        self._rows[page_id] = p
         return p
 
     async def delete(self, page_id):
