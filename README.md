@@ -75,7 +75,7 @@ pnpm dev
 ## 실행
 
 ```bash
-cp apps/api/.env.example apps/api/.env   # LLM_PROVIDER, OPENAI_API_KEY, TAVILY_API_KEY
+cp apps/api/.env.example apps/api/.env   # LLM_PROVIDER(fake|openai|anthropic|gemini|ollama), 키들. 카드 없이: gemini 무료 키 또는 ollama (docs/design/llm-providers-gemini-ollama-v1.md)
 make db && make migrate                  # Postgres + pgvector (docker-compose)
 make api                                 # :8000
 make web                                 # :3000

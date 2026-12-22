@@ -1,5 +1,8 @@
 # 변경 기록
 
+## 2026-12-22
+- 무료 AI 모델 연결: LLM_PROVIDER=gemini(Google AI Studio 무료 티어, 카드 불필요)·ollama(로컬). OpenAIClient에 base_url, tool_choice required→auto 폴백. EMBEDDING_PROVIDER(auto/openai/gemini/ollama/fake), 임베딩 1536차원 맞춤(fit_dim) → DB 변경 없음. pytest 149 (design/llm-providers-gemini-ollama-v1.md)
+
 ## 2026-12-21 (3단계 재개)
 - S3-5 페이지 공개/비공개 토글: Alembic 0008 pages.is_public(기본 비공개), PATCH /api/pages/{id}, 비공개 /html 404, /p/[id] 토글·링크 복사. pytest 142, pnpm build 통과 (design/stage3-s3-5-page-share-v1.md)
 - S3-4 마무리: F6 승인 24시간 만료(expired, APPROVAL_EXPIRED 409, 게으른 처리), README, gen-types, design/stage3-complete-v1.md. pytest 140+, pnpm build 통과
