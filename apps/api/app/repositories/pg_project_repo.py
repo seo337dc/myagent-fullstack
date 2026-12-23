@@ -1,11 +1,11 @@
 """Postgres 프로젝트 저장소 (F2). InMemoryProjectRepository와 같은 메서드."""
 import uuid
-from datetime import UTC, datetime
 
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.db.models import ProjectRow
+from app.repositories.clock import utcnow_monotonic
 from app.repositories.pg_common import ensure_user_id
 from app.schemas.projects import Project
 
@@ -27,7 +27,7 @@ class PostgresProjectRepository:
         self.sessions = sessions
 
     async def add(self, name: str, instructions: str, conversation_id: str) -> Project:
-        now = datetime.now(UTC)
+        now = utcnow_monotonic()
         async with self.sessions() as s, s.begin():
             row = ProjectRow(user_id=await ensure_user_id(s), conversation_id=uuid.UUID(conversation_id),
                              name=name, instructions=instructions, created_at=now, updated_at=now)
@@ -64,8 +64,8 @@ class PostgresProjectRepository:
             if instructions is not None:
                 row.instructions = instructions
             if archived is not None:
-                row.archived_at = (row.archived_at or datetime.now(UTC)) if archived else None
-            row.updated_at = datetime.now(UTC)
+                row.archived_at = (row.archived_at or utcnow_monotonic()) if archived else None
+            row.updated_at = utcnow_monotonic()
             await s.flush()
             return _to_model(row)
 
@@ -74,7 +74,7 @@ class PostgresProjectRepository:
         if pid is None:
             return
         async with self.sessions() as s, s.begin():
-            await s.execute(update(ProjectRow).where(ProjectRow.id == pid).values(updated_at=datetime.now(UTC)))
+            await s.execute(update(ProjectRow).where(ProjectRow.id == pid).values(updated_at=utcnow_monotonic()))
 
     async def delete(self, project_id: str) -> bool:
         pid = _uuid(project_id)

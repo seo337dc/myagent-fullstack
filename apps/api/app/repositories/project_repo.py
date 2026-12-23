@@ -1,8 +1,8 @@
 """프로젝트 저장소 (F2). MessageRepository처럼 interface(Protocol) + InMemory 구현."""
 import uuid
-from datetime import UTC, datetime
 from typing import Protocol
 
+from app.repositories.clock import utcnow_monotonic
 from app.schemas.projects import Project
 
 
@@ -24,7 +24,7 @@ class InMemoryProjectRepository:
         self._items: dict[str, Project] = {}
 
     async def add(self, name: str, instructions: str, conversation_id: str) -> Project:
-        now = datetime.now(UTC)
+        now = utcnow_monotonic()
         p = Project(id=str(uuid.uuid4()), name=name, instructions=instructions, archived=False,
                     conversation_id=conversation_id, created_at=now, updated_at=now)
         self._items[p.id] = p
@@ -48,12 +48,12 @@ class InMemoryProjectRepository:
             p.instructions = instructions
         if archived is not None:
             p.archived = archived
-        p.updated_at = datetime.now(UTC)
+        p.updated_at = utcnow_monotonic()
         return p.model_copy()
 
     async def touch(self, project_id: str) -> None:
         if p := self._items.get(project_id):
-            p.updated_at = datetime.now(UTC)
+            p.updated_at = utcnow_monotonic()
 
     async def delete(self, project_id: str) -> bool:
         return self._items.pop(project_id, None) is not None
