@@ -6,7 +6,7 @@ from pydantic import BaseModel
 
 from app.llm.base import ChatMessage, ToolCall
 
-ApprovalStatus = Literal["pending", "approved", "rejected"]
+ApprovalStatus = Literal["pending", "approved", "rejected", "expired"]
 
 
 class Approval(BaseModel):
@@ -51,7 +51,8 @@ def dump_context(messages: list[ChatMessage]) -> list[dict[str, Any]]:
     for m in messages:
         d = dict(m)
         if "tool_calls" in d:
-            d["tool_calls"] = [{"id": c.id, "name": c.name, "input": c.input} for c in d["tool_calls"]]
+            d["tool_calls"] = [{"id": c.id, "name": c.name, "input": c.input,
+                                **({"extra": c.extra} if c.extra else {})} for c in d["tool_calls"]]
         out.append(d)
     return out
 

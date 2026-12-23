@@ -8,6 +8,9 @@ class ToolCall:
     id: str
     name: str
     input: dict[str, Any]
+    # 제공자 전용 데이터(그대로 되돌려 보내야 하는 값). 예: Gemini 3의 thought_signature
+    # → 다음 요청의 assistant tool_calls에 똑같이 붙여야 400이 안 난다.
+    extra: dict[str, Any] | None = None
 
 
 @dataclass

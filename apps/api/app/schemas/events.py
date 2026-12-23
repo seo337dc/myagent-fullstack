@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from app.schemas.blocks import ApprovalBlock, Block
+from app.schemas.blocks import ApprovalBlock, EventBlock
 
 
 class ToolStart(BaseModel):
@@ -26,13 +26,23 @@ class TextDelta(BaseModel):
 
 class BlockEvent(BaseModel):
     block_index: int
-    block: Block
+    block: EventBlock
 
 
 class ApprovalRequest(BaseModel):
     """F6: 사람 승인이 필요한 도구 앞에서 멈춤. 이 뒤에 done(complete)이 오고, 승인/거절은 새 요청으로."""
     block_index: int
     block: ApprovalBlock
+
+
+class BrowserProgress(BaseModel):
+    """F10: 브라우저 에이전트가 한 단계 진행할 때마다. screenshot은 data URL(없으면 생략). 저장하지 않는 일회성 이벤트."""
+    id: str  # tool_call id (진행 카드와 묶임)
+    step: int
+    kind: str
+    description: str
+    url: str | None = None
+    screenshot: str | None = None
 
 
 class Done(BaseModel):
@@ -52,11 +62,12 @@ EVENT_NAMES: dict[type[BaseModel], str] = {
     TextDelta: "text_delta",
     BlockEvent: "block",
     ApprovalRequest: "approval_request",
+    BrowserProgress: "browser_progress",
     Done: "done",
     ErrorEvent: "error",
 }
 
-AgentEvent = ToolStart | ToolResult | TextDelta | BlockEvent | ApprovalRequest | Done | ErrorEvent
+AgentEvent = ToolStart | ToolResult | TextDelta | BlockEvent | ApprovalRequest | BrowserProgress | Done | ErrorEvent
 
 
 def to_sse(evt: BaseModel) -> str:

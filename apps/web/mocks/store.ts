@@ -6,7 +6,7 @@ type Store = {
   messages: Message[]; // 메인 대화
   projects: Project[]; // F2
   threads: Record<string, Message[]>; // 프로젝트 id → 그 프로젝트의 대화
-  approvals: Record<string, { messageId: string; thread: Message[]; summary: string; status: "pending" | "approved" | "rejected" }>; // F6
+  approvals: Record<string, { messageId: string; thread: Message[]; summary: string; status: "pending" | "approved" | "rejected" | "expired" }>; // F6
   streaming: Set<string>;
   stopped: Set<string>;
 };
@@ -58,3 +58,31 @@ import type { Skill } from "@/types/api";
 const sg = globalThis as unknown as { __mockSkills?: { skills: Skill[] } };
 export const skillStore: { skills: Skill[] } = (sg.__mockSkills ??= { skills: [] });
 export const skillNotFound = () => errorJson(404, "NOT_FOUND", "스킬을 찾을 수 없어요.");
+
+// F12 페이지 (가짜 서버 메모리)
+import type { Page } from "@/types/api";
+const pg = globalThis as unknown as { __mockPages?: { pages: Page[] } };
+export const pageStore: { pages: Page[] } = (pg.__mockPages ??= { pages: [] });
+export const pageNotFound = () => errorJson(404, "NOT_FOUND", "페이지를 찾을 수 없어요.");
+
+// F11 Home 패널 (가짜 서버 메모리). 가짜 "에이전트": 질문과 현재 시각으로 값을 만든다
+import type { Panel } from "@/types/api";
+const pn = globalThis as unknown as { __mockPanels?: { panels: Panel[] } };
+export const panelStore: { panels: Panel[] } = (pn.__mockPanels ??= { panels: [] });
+export const panelNotFound = () => errorJson(404, "PANEL_NOT_FOUND", "패널을 찾을 수 없어요.");
+export function fakeRefresh(p: Panel): Panel {
+  const now = new Date();
+  const time = now.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
+  p.blocks = p.prompt.includes("날씨")
+    ? [
+        { type: "text", text: `지금(${time}) 맑음, 4°C예요. (가짜 값)` },
+        { type: "table", title: "오늘", columns: ["시간", "기온"], rows: [["오후 3시", "6°"], ["오후 6시", "3°"]] },
+      ]
+    : [{ type: "text", text: `“${p.prompt}” 가짜 값 · ${time} 기준` }];
+  p.status = "ok";
+  p.error = null;
+  p.last_refreshed_at = now.toISOString();
+  p.next_refresh_at = p.refresh_minutes ? new Date(now.getTime() + p.refresh_minutes * 60_000).toISOString() : null;
+  p.updated_at = now.toISOString();
+  return p;
+}

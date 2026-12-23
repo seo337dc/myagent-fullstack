@@ -7,7 +7,7 @@ export type ApprovalCtx = {
   onDecide: (approvalId: string, decision: "approve" | "reject") => void;
 };
 
-const LABEL: Record<ApprovalStatus, string> = { pending: "승인 대기", approved: "✅ 승인함", rejected: "🚫 거절함" };
+const LABEL: Record<ApprovalStatus, string> = { pending: "승인 대기", approved: "✅ 승인함", rejected: "🚫 거절함", expired: "⌛ 만료됨" };
 
 // F6: 사람 승인이 필요한 작업 카드
 export function ApprovalCard({ block, ctx }: { block: ApprovalBlock; ctx?: ApprovalCtx }) {

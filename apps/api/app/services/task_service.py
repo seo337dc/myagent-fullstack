@@ -9,7 +9,7 @@ from __future__ import annotations
 import asyncio
 import contextvars
 import uuid
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 
 from app.agent.context import build_messages
@@ -173,9 +173,12 @@ def _summary(m: Message) -> str:
 
 
 class Scheduler:
-    """서버가 켜져 있는 동안 주기적으로 run_due를 부르는 asyncio 루프. 프론트의 setInterval."""
-    def __init__(self, service: TaskService, tick_seconds: float = 20.0):
+    """서버가 켜져 있는 동안 주기적으로 run_due를 부르는 asyncio 루프. 프론트의 setInterval.
+    extra: 같은 tick에 함께 돌릴 작업 (S3-2: F11 패널 갱신 PanelService.refresh_due)."""
+    def __init__(self, service: TaskService, tick_seconds: float = 20.0,
+                 extra: list[Callable[[], Awaitable[object]]] | None = None):
         self.service, self.tick = service, tick_seconds
+        self.jobs: list[Callable[[], Awaitable[object]]] = [service.run_due, *(extra or [])]
         self._task: asyncio.Task | None = None
 
     def start(self) -> None:
@@ -193,10 +196,14 @@ class Scheduler:
 
     async def _loop(self) -> None:
         while True:
+            await self.tick_once()
+            await asyncio.sleep(self.tick)
+
+    async def tick_once(self) -> None:
+        for job in self.jobs:  # 하나가 실패해도 나머지·다음 tick은 계속
             try:
-                await self.service.run_due()
+                await job()
             except asyncio.CancelledError:
                 raise
             except Exception:
-                pass  # 한 번 실패해도 루프는 계속
-            await asyncio.sleep(self.tick)
+                pass

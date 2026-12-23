@@ -34,6 +34,21 @@ def _schedule_call(text: str) -> LLMResponse:
     return _call("schedule_create", name=name, prompt=text, schedule_type="daily", daily_time=f"{hh:02d}:00")
 
 
+def _panel_call(text: str) -> LLMResponse:
+    """"서울 날씨 패널 만들어 줘" / "30분마다" / "2시간마다" / "자동 갱신 없이" 정도만 알아듣는 가짜 파서."""
+    every: int | None = 60
+    if m := re.search(r"(\d+)\s*분\s*마다", text):
+        every = max(15, int(m.group(1)))
+    elif m := re.search(r"(\d+)\s*시간\s*마다", text):
+        every = int(m.group(1)) * 60
+    if "갱신 없" in text or "수동" in text:
+        every = None
+    topic = re.sub(r"\d+\s*(분|시간)\s*마다|자동 갱신 없이|수동으로|홈 화면에|홈에", " ", text)
+    topic = re.sub(r"\s*(홈에|홈 화면에)?\s*(패널|위젯)(로|을|를)?\s*(만들어|추가해)\s*(줘|주세요)?[.!]?\s*", " ", topic)
+    topic = re.sub(r"\s+", " ", topic).strip() or "새 패널"
+    return _call("panel_create", title=topic[:60], prompt=topic, refresh_minutes=every)
+
+
 class FakeLLM:
     async def complete(self, messages: list[ChatMessage], tools: list[ToolSpec]) -> LLMResponse:
         last_user = max(i for i, m in enumerate(messages) if m["role"] == "user")
@@ -45,6 +60,26 @@ class FakeLLM:
             raise LLMError("LLM_UNAVAILABLE", "AI 응답을 받지 못했어요. 다시 시도해 주세요.")
         if "반복" in text:
             return _call("get_current_time")
+        if ("패널" in text or "위젯" in text) and ("만들" in text or "추가" in text):
+            if not last:
+                return _panel_call(text)
+            if last.get("is_error"):
+                return _respond({"type": "text", "text": f"패널을 만들지 못했어요. {last['content']}"})
+            return _respond({"type": "text", "text": f"홈에 패널을 추가했어요. {last['content']}"})
+        if "브라우저" in text:
+            if not last:
+                m = re.search(r"https?://\S+", text)
+                return _call("browser_task", goal=re.sub(r"https?://\S+", "", text).strip() or text,
+                             start_url=m.group(0) if m else "https://example.com")
+            if last["name"] == "browser_task" and "결제 단계에서 멈췄다" in last["content"] and not last.get("is_error"):
+                return _call("browser_pay", merchant="example.com", amount=12000)
+            if last.get("is_error"):
+                return _respond({"type": "text", "text": f"브라우저 작업을 못 했어요. {last['content']}"})
+            if last["name"] == "browser_pay":
+                if "거절" in last["content"]:
+                    return _respond({"type": "text", "text": "알겠어요, 결제는 하지 않았어요."})
+                return _respond({"type": "text", "text": f"결제까지 끝냈어요. {last['content']}"})
+            return _respond({"type": "text", "text": "브라우저 작업을 마쳤어요."})
         if "날씨" in text:
             if not last:
                 return _call("web_search", query="서울 이번 주말 날씨")
@@ -72,6 +107,19 @@ class FakeLLM:
             if "거절" in last["content"]:
                 return _respond({"type": "text", "text": "알겠어요, 메일은 보내지 않았어요."})
             return _respond({"type": "text", "text": "메일을 보냈어요. (가짜 발송이라 실제로 나가지는 않아요.)"})
+        if "페이지" in text and ("만들" in text or "생성" in text):
+            if not last:
+                topic = re.sub(r"\s*(웹)?페이지(로|를)?\s*(만들어|생성해)\s*(줘|주세요)?[.!]?\s*", " ", text).strip() or "새 페이지"
+                html = (f"<!doctype html><html><head><meta charset='utf-8'><title>{topic}</title>"
+                        "<style>body{font-family:sans-serif;max-width:720px;margin:2rem auto;padding:0 1rem}"
+                        "h1{font-size:1.6rem}li{margin:.3rem 0}</style></head><body>"
+                        f"<h1>{topic}</h1><p>가짜 LLM이 만든 예시 페이지예요.</p>"
+                        "<ul><li>1일차: 도착, 숙소 체크인</li><li>2일차: 시내 구경</li><li>3일차: 출발</li></ul>"
+                        "<script>alert('지워져야 함')</script></body></html>")
+                return _call("page_create", title=topic[:200], html=html)
+            if last.get("is_error"):
+                return _respond({"type": "text", "text": f"페이지를 만들지 못했어요. {last['content']}"})
+            return _respond({"type": "text", "text": "페이지를 만들었어요. 아래 카드를 눌러 열어 보세요."})
         if "스킬로 저장" in text:
             name = re.sub(r"\s*스킬로 저장.*$", "", text).strip(" :,.") or "새 스킬"
             if not last:

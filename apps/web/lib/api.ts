@@ -1,4 +1,4 @@
-import type { Skill, SkillCreate, SkillList, SkillUpdate, ScheduledTask, TaskCreate, TaskList, TaskRun, TaskRunList, TaskUpdate, ApiError, MemoriesPage, Memory, MemoryCategory, MemoryUpdate, MessagesPage, Project, ProjectCreate, ProjectList, ProjectUpdate } from "@/types/api";
+import type { Panel, PanelCreate, PanelList, PanelUpdate, Page, PageList, Skill, SkillCreate, SkillList, SkillUpdate, ScheduledTask, TaskCreate, TaskList, TaskRun, TaskRunList, TaskUpdate, ApiError, MemoriesPage, Memory, MemoryCategory, MemoryUpdate, MessagesPage, Project, ProjectCreate, ProjectList, ProjectUpdate } from "@/types/api";
 
 // 비어 있으면 Next 안의 가짜 서버 사용
 export const API_URL = process.env.NEXT_PUBLIC_API_URL || "/mock-api";
@@ -153,4 +153,47 @@ export async function updateSkill(id: string, body: SkillUpdate): Promise<Skill>
 export async function deleteSkill(id: string): Promise<void> {
   const res = await fetch(`${API_URL}/skills/${id}`, { method: "DELETE" });
   if (!res.ok) await json(res);
+}
+
+// ---------- F12 페이지 ----------
+export async function getPages(): Promise<PageList> {
+  return json(await fetch(`${API_URL}/pages`));
+}
+
+export async function getPage(id: string): Promise<Page> {
+  return json(await fetch(`${API_URL}/pages/${id}`));
+}
+
+export async function setPagePublic(id: string, is_public: boolean): Promise<Page> {
+  return json(await fetch(`${API_URL}/pages/${id}`, {
+    method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ is_public }),
+  }));
+}
+
+export async function deletePage(id: string): Promise<void> {
+  const res = await fetch(`${API_URL}/pages/${id}`, { method: "DELETE" });
+  if (!res.ok) await json(res);
+}
+
+// ---------- F11 Home 패널 ----------
+export async function getPanels(): Promise<PanelList> {
+  return json(await fetch(`${API_URL}/panels`));
+}
+
+export async function createPanel(body: PanelCreate): Promise<Panel> {
+  return json(await fetch(`${API_URL}/panels`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(body) }));
+}
+
+export async function updatePanel(id: string, body: PanelUpdate): Promise<Panel> {
+  return json(await fetch(`${API_URL}/panels/${id}`, { method: "PATCH", headers: JSON_HEADERS, body: JSON.stringify(body) }));
+}
+
+export async function deletePanel(id: string): Promise<void> {
+  const res = await fetch(`${API_URL}/panels/${id}`, { method: "DELETE" });
+  if (!res.ok) await json(res);
+}
+
+// 지금 갱신: 에이전트 실행이 끝날 때까지 기다렸다가 패널을 돌려준다 (수 초 걸릴 수 있음)
+export async function refreshPanel(id: string): Promise<Panel> {
+  return json(await fetch(`${API_URL}/panels/${id}/refresh`, { method: "POST" }));
 }

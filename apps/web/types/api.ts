@@ -1,4 +1,4 @@
-import type { Block } from "./blocks";
+import type { Block, LinksBlock, SummaryBlock, TableBlock, TextBlock } from "./blocks";
 
 export type MessageStatus = "streaming" | "complete" | "stopped" | "error";
 
@@ -122,3 +122,27 @@ export type Skill = {
 export type SkillList = { items: Skill[] };
 export type SkillCreate = { name: string; description: string; content: string };
 export type SkillUpdate = Partial<SkillCreate> & { enabled?: boolean };
+
+// ---------- F12 페이지 ----------
+export type PageSummary = { id: string; title: string; url: string; is_public: boolean; created_at: string; updated_at: string };
+export type Page = PageSummary & { html: string }; // 서버가 위험한 태그를 정리한 HTML
+export type PageList = { items: PageSummary[] };
+
+// ---------- F11 Home 패널 ----------
+export type PanelStatus = "pending" | "ok" | "error"; // pending = 첫 값 기다리는 중
+export type Panel = {
+  id: string;
+  title: string;
+  prompt: string; // 갱신 때 에이전트에게 줄 질문
+  refresh_minutes: number | null; // null = 자동 갱신 안 함
+  blocks: (TextBlock | TableBlock | SummaryBlock | LinksBlock)[]; // 마지막 성공 값
+  status: PanelStatus;
+  error: string | null; // 마지막 갱신 실패 이유 (blocks는 이전 값 유지)
+  last_refreshed_at: string | null;
+  next_refresh_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+export type PanelList = { items: Panel[] };
+export type PanelCreate = { title: string; prompt: string; refresh_minutes?: number | null };
+export type PanelUpdate = Partial<PanelCreate>;

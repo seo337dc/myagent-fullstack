@@ -5,7 +5,7 @@
   LLM_PROVIDER + 키 → 실제 LLM / 없음 → 가짜 LLM (+ 규칙 기반 기억 추출)
   OPENAI_API_KEY → 실제 임베딩 / 없음 → 가짜 임베딩
   TAVILY_API_KEY → 실제 웹 검색 / 없음 → 가짜 검색 결과
-  프로젝트(F2)·승인(F6)·예약 작업(F8) 저장소도 DATABASE_URL을 따른다
+  프로젝트(F2)·승인(F6)·예약 작업(F8)·스킬(F9)·Home 패널(F11)·페이지(F12) 저장소도 DATABASE_URL을 따른다
 """
 from dataclasses import dataclass
 
@@ -28,6 +28,12 @@ from app.repositories.pg_project_repo import PostgresProjectRepository
 from app.repositories.pg_task_repo import PostgresTaskRepository
 from app.repositories.pg_skill_repo import PostgresSkillRepository
 from app.repositories.skill_repo import InMemorySkillRepository
+from app.repositories.page_repo import InMemoryPageRepository
+from app.repositories.pg_page_repo import PostgresPageRepository
+from app.services.page_service import PageService
+from app.repositories.panel_repo import InMemoryPanelRepository
+from app.repositories.pg_panel_repo import PostgresPanelRepository
+from app.services.panel_service import PanelService
 from app.repositories.task_repo import InMemoryTaskRepository
 from app.repositories.project_repo import InMemoryProjectRepository
 from app.services.chat_service import ChatService
@@ -36,7 +42,8 @@ from app.services.project_service import ProjectService
 from app.services.skill_service import SkillService
 from app.services.stream_registry import StreamRegistry
 from app.services.task_service import Scheduler, TaskService
-from app.tools.builtin import build_registry, register_schedule_tool, register_skill_tool
+from app.browser.factory import build_browser
+from app.tools.builtin import build_registry, register_browser_tools, register_page_tool, register_panel_tool, register_schedule_tool, register_skill_tool
 from app.web.search import build_searcher
 
 
@@ -47,6 +54,8 @@ class Services:
     projects: ProjectService
     tasks: TaskService
     skills: SkillService
+    pages: PageService
+    panels: PanelService
 
 
 def build_services(settings: Settings, engine: AsyncEngine | None = None) -> Services:
@@ -58,6 +67,8 @@ def build_services(settings: Settings, engine: AsyncEngine | None = None) -> Ser
         appr_repo = PostgresApprovalRepository(sessions)
         task_repo = PostgresTaskRepository(sessions)
         skill_repo = PostgresSkillRepository(sessions)
+        page_repo = PostgresPageRepository(sessions)
+        panel_repo = PostgresPanelRepository(sessions)
     else:
         msg_repo = InMemoryMessageRepository(seed=settings.seed_messages)
         mem_repo = InMemoryMemoryRepository()
@@ -65,6 +76,8 @@ def build_services(settings: Settings, engine: AsyncEngine | None = None) -> Ser
         appr_repo = InMemoryApprovalRepository()
         task_repo = InMemoryTaskRepository()
         skill_repo = InMemorySkillRepository()
+        page_repo = InMemoryPageRepository()
+        panel_repo = InMemoryPanelRepository()
     projects = ProjectService(proj_repo, msg_repo)
     projects.task_repo = task_repo
     llm = build_llm(settings)
@@ -76,9 +89,14 @@ def build_services(settings: Settings, engine: AsyncEngine | None = None) -> Ser
     chat = ChatService(repo=msg_repo, llm=llm, tools=registry, streams=StreamRegistry(),
                        settings=settings, memory=memory, projects=projects, approvals=appr_repo, skills=skills)
     tasks = TaskService(task_repo, msg_repo, projects, llm, registry, settings, memory)
+    pages = PageService(page_repo)
+    panels = PanelService(panel_repo, llm, registry, settings)
     register_skill_tool(registry, skills)
+    register_page_tool(registry, pages)
+    register_panel_tool(registry, panels)
+    register_browser_tools(registry, build_browser(settings))
     register_schedule_tool(registry, tasks)  # 도구 ↔ 서비스가 서로 필요해서 만든 뒤에 연결
-    return Services(chat=chat, memory=memory, projects=projects, tasks=tasks, skills=skills)
+    return Services(chat=chat, memory=memory, projects=projects, tasks=tasks, skills=skills, pages=pages, panels=panels)
 
 
 def build_chat_service(settings: Settings, engine: AsyncEngine | None = None) -> ChatService:
@@ -92,6 +110,8 @@ def attach(app: FastAPI, services: Services, engine: AsyncEngine | None) -> None
     app.state.project_service = services.projects
     app.state.task_service = services.tasks
     app.state.skill_service = services.skills
+    app.state.page_service = services.pages
+    app.state.panel_service = services.panels
 
 
 async def init_state(app: FastAPI, settings: Settings) -> None:
@@ -99,7 +119,8 @@ async def init_state(app: FastAPI, settings: Settings) -> None:
     attach(app, build_services(settings, engine), engine)
     app.state.scheduler = None
     if settings.scheduler_enabled:  # 서버가 켜진 동안 예약 작업 확인 (테스트는 lifespan을 안 쓰므로 영향 없음)
-        app.state.scheduler = Scheduler(app.state.task_service, settings.scheduler_tick_seconds)
+        app.state.scheduler = Scheduler(app.state.task_service, settings.scheduler_tick_seconds,
+                                        extra=[app.state.panel_service.refresh_due])  # F11 패널 갱신도 같은 tick
         app.state.scheduler.start()
     if engine is not None:
         try:
@@ -133,3 +154,11 @@ def get_task_service(request: Request) -> TaskService:
 
 def get_skill_service(request: Request) -> SkillService:
     return request.app.state.skill_service
+
+
+def get_page_service(request: Request) -> PageService:
+    return request.app.state.page_service
+
+
+def get_panel_service(request: Request) -> PanelService:
+    return request.app.state.panel_service

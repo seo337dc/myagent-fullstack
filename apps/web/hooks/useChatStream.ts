@@ -116,6 +116,7 @@ export function useChatStream(projectId?: string | null) {
         } else {
           const err = e as { code?: string; message?: string };
           patchAssistant(assistantId, (m) => ({ ...m, status: "error" }));
+          if (err.code === "APPROVAL_EXPIRED") setDecisions((d) => ({ ...d, [approvalId]: "expired" })); // 카드를 만료로 표시
           // 이미 처리된 요청(409)은 다시 시도해도 같으니 retry 불가
           setError({ code: err.code ?? "NETWORK_ERROR", message: err.message ?? "연결이 끊겼어요.", retryable: false, text: "" });
         }
@@ -182,6 +183,12 @@ function applyEvent(
         blocks[ev.data.block_index] = ev.data.block;
         return { ...m, blocks };
       });
+      break;
+    case "browser_progress": // F10: 실행 중인 도구 카드의 한 줄을 단계 설명으로 (스크린샷 표시는 이후 과제)
+      patch(id, (m) => ({
+        ...m,
+        tool_calls: m.tool_calls.map((t) => (t.id === ev.data.id && t.status === "running" ? { ...t, summary: `${ev.data.step}단계 · ${ev.data.description}` } : t)),
+      }));
       break;
     case "done":
       patch(id, (m) => ({ ...m, status: ev.data.status === "stopped" ? "stopped" : "complete" }));

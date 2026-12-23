@@ -17,7 +17,10 @@ from app.web.search import FakeSearcher, SearchError, WebSearcher
 if TYPE_CHECKING:
     from app.services.memory_service import MemoryService
     from app.services.skill_service import SkillService
+    from app.services.page_service import PageService
     from app.services.task_service import TaskService
+    from app.services.panel_service import PanelService
+    from app.browser.driver import BrowserDriver
 
 
 class NoInput(BaseModel):
@@ -57,6 +60,119 @@ class ScheduleCreateInput(BaseModel):
     run_at: str | None = Field(default=None, description="once일 때 실행 시각 (ISO 8601, 예: 2026-12-19T09:00:00+09:00)")
     interval_minutes: int | None = Field(default=None, ge=1, description="interval일 때 분 간격")
     daily_time: str | None = Field(default=None, description="daily일 때 한국 시각 HH:MM")
+
+
+class PageCreateInput(BaseModel):
+    title: str = Field(min_length=1, max_length=200, description="페이지 제목")
+    html: str = Field(min_length=1, max_length=200_000,
+                      description="완성된 HTML 문서 (<style>로 꾸미기 가능, 스크립트는 지워짐). 여행 계획·정리 문서 등")
+
+
+def register_page_tool(reg: ToolRegistry, pages: "PageService") -> None:
+    """페이지 생성 도구 (F12). 성공하면 답변 끝에 페이지 카드(PageBlock)가 자동으로 붙는다."""
+    from app.errors import ApiError
+    from app.schemas.blocks import PageBlock
+    from app.schemas.pages import PageCreate
+
+    @reg.tool("page_create", "여행 계획·비교표·정리 문서처럼 길고 보기 좋게 만들 내용을 웹페이지로 만든다. "
+              "제목과 완성된 HTML을 넘기면 저장하고 링크를 돌려준다. 답변에 페이지 카드가 자동으로 붙는다.",
+              PageCreateInput, lambda a: f"페이지 만들기: {a.title}")
+    async def page_create(a: PageCreateInput) -> ToolOutput:
+        try:
+            p, removed = await pages.create(PageCreate(title=a.title, html=a.html))
+        except ApiError as e:
+            raise ToolFailed(e.message) from e
+        note = f" (위험한 태그·속성 {removed}개 정리)" if removed else ""
+        return ToolOutput(f"페이지를 만들었다: {p.title} → {p.url}{note}", f"페이지 생성됨{note}",
+                          blocks=[PageBlock(page_id=p.id, title=p.title, url=p.url)])
+
+
+class PanelCreateInput(BaseModel):
+    title: str = Field(min_length=1, max_length=60, description="카드 제목 (예: 서울 날씨)")
+    prompt: str = Field(min_length=1, max_length=1000, description="갱신 때마다 에이전트가 답할 질문 (예: 서울 지금 날씨와 기온)")
+    refresh_minutes: int | None = Field(default=60, ge=15, le=1440,
+                                        description="자동 갱신 간격(분, 15~1440). 자동 갱신이 필요 없으면 null")
+
+
+def register_panel_tool(reg: ToolRegistry, panels: "PanelService") -> None:
+    """Home 패널 도구 (F11). 사용자가 '홈에 ~ 패널/위젯 만들어 줘'라고 할 때."""
+    from app.errors import ApiError
+    from app.schemas.panels import PanelCreate
+    from app.services.task_service import IN_TASK
+
+    @reg.tool("panel_create", "홈 화면에 계속 바뀌는 값(날씨·환율·일정 등)을 보여 주는 패널을 만든다. "
+              "정한 주기마다 질문을 다시 실행해 값을 갱신한다. 첫 값은 잠시 뒤 채워진다.",
+              PanelCreateInput, lambda a: f"홈 패널 만들기: {a.title}")
+    async def panel_create(a: PanelCreateInput) -> ToolOutput:
+        if IN_TASK.get():
+            raise ToolFailed("예약 작업·패널 갱신 안에서는 새 패널을 만들 수 없어요.")
+        try:
+            p = await panels.create(PanelCreate(title=a.title, prompt=a.prompt, refresh_minutes=a.refresh_minutes))
+        except ApiError as e:
+            raise ToolFailed(e.message) from e
+        every = f"{p.refresh_minutes}분마다 갱신" if p.refresh_minutes else "자동 갱신 없음"
+        return ToolOutput(f"홈에 패널을 만들었다: {p.title} ({every}). 첫 값은 잠시 뒤 홈(/home)에 보인다.",
+                          f"패널 만듦 · {every}")
+
+
+class BrowserTaskInput(BaseModel):
+    goal: str = Field(min_length=1, max_length=500, description="브라우저로 할 일 (예: 이 상품 가격 확인해 줘)")
+    start_url: str = Field(pattern=r"^https?://", description="시작할 사이트 주소 (http/https)")
+
+
+class BrowserPayInput(BaseModel):
+    merchant: str = Field(min_length=1, max_length=100, description="결제할 곳 (사이트 도메인)")
+    amount: int = Field(gt=0, le=10_000_000, description="결제 금액 (원)")
+
+
+def register_browser_tools(reg: ToolRegistry, driver: "BrowserDriver") -> None:
+    """브라우저 에이전트 도구 (F10). 조작은 browser_task, 결제는 반드시 browser_pay (F6 승인 필요)."""
+    from app.browser.driver import BrowserUnavailable
+    from app.browser.fake import FakeBrowserDriver
+    from app.schemas.events import BrowserProgress
+    from app.web.fetch import _check_public
+
+    reg.browser = driver  # type: ignore[attr-defined]  # 테스트에서 가짜 드라이버 기록을 확인
+
+    @reg.tool("browser_task", "실제 브라우저로 사이트를 열어 목표를 수행한다(조회·탐색). 단계마다 진행 상황이 화면에 보인다. "
+              "결제 단계에 닿으면 멈추고 알려 준다 — 그때는 browser_pay를 호출해 사용자 승인을 받는다. "
+              "로그인이 필요하면 비밀번호를 대화에서 묻지 말고 사용자에게 보안 폼이 필요하다고 안내한다.",
+              BrowserTaskInput, lambda a: f"브라우저: {a.goal[:30]}")
+    async def browser_task(a: BrowserTaskInput) -> ToolOutput:
+        if not isinstance(driver, FakeBrowserDriver):
+            try:
+                await _check_public(a.start_url)  # 사설망 차단 (SSRF)
+            except FetchError as e:
+                raise ToolFailed(str(e)) from e
+        events: list = []
+        lines: list[str] = []
+        pay = None
+        try:
+            async for st in driver.run(a.goal, a.start_url):
+                events.append(BrowserProgress(id="", step=len(events) + 1, kind=st.kind, description=st.description,
+                                              url=st.url, screenshot=st.screenshot))
+                lines.append(f"{len(events)}. {st.description}")
+                if st.kind == "payment":
+                    pay = st
+                if len(events) >= 30:
+                    break
+        except BrowserUnavailable as e:
+            raise ToolFailed(str(e)) from e
+        body = "\n".join(lines)
+        if pay:
+            return ToolOutput(f"{body}\n\n결제 단계에서 멈췄다: {pay.merchant}, {pay.amount:,}원. "
+                              "사용자 승인 후 browser_pay(merchant, amount)로 결제한다.",
+                              f"{len(events)}단계 · 결제 대기", events=events)
+        return ToolOutput(body, f"{len(events)}단계 진행", events=events)
+
+    @reg.tool("browser_pay", "브라우저 결제를 실행한다. 돈이 나가므로 사용자가 승인 카드에서 승인해야만 실행된다.",
+              BrowserPayInput, lambda a: f"{a.merchant}에 {a.amount:,}원 결제", requires_approval=True)
+    async def browser_pay(a: BrowserPayInput) -> ToolOutput:
+        try:
+            msg = await driver.pay(a.merchant, a.amount)
+        except BrowserUnavailable as e:
+            raise ToolFailed(str(e)) from e
+        return ToolOutput(msg, f"{a.amount:,}원 결제됨")
 
 
 def register_skill_tool(reg: ToolRegistry, skills: "SkillService") -> None:
