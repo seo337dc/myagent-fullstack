@@ -26,7 +26,7 @@ class Settings(BaseSettings):
 
     # Gemini (Google AI Studio 무료 티어, 카드 불필요). OpenAI 호환 주소로 붙는다.
     gemini_api_key: str | None = None
-    gemini_model: str = "gemini-3.8-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"  # 3.8-flash는 무료 티어 하루 20회라 금방 막힘
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
     gemini_embedding_model: str = "gemini-embedding-001"
 

@@ -1,5 +1,8 @@
 # 변경 기록
 
+## 2026-12-23
+- Gemini 실제 키 검증 후 수정: 도구 스키마 평탄화(flatten_schema, 중첩 $defs 400 해결), Gemini 3 thought_signature 왕복(ToolCall.extra), 기본 모델 gemini-3.5-flash-lite(3.8-flash 무료 하루 20회). 실제 대화·기억 저장·검색 확인 (design/llm-providers-gemini-ollama-v2.md)
+
 ## 2026-12-22
 - 무료 AI 모델 연결: LLM_PROVIDER=gemini(Google AI Studio 무료 티어, 카드 불필요)·ollama(로컬). OpenAIClient에 base_url, tool_choice required→auto 폴백. EMBEDDING_PROVIDER(auto/openai/gemini/ollama/fake), 임베딩 1536차원 맞춤(fit_dim) → DB 변경 없음. pytest 149 (design/llm-providers-gemini-ollama-v1.md)
 

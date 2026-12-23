@@ -82,3 +82,30 @@ async def test_tool_choice_required_rejected_then_auto():
     assert calls == ["required", "auto"] and r.text == "안녕하세요"
     await llm.complete([{"role": "user", "content": "hi"}], [])
     assert calls[-1] == "auto"  # 이후에도 auto 유지
+
+
+def test_flatten_schema_inlines_nested_refs():
+    from app.agent.respond import RESPOND_SPEC
+    from app.llm.openai_client import to_openai_tools
+
+    params = to_openai_tools([RESPOND_SPEC])[0]["function"]["parameters"]
+    text = str(params)
+    assert "$ref" not in text and "$defs" not in text and "discriminator" not in text and "const" not in text
+    variants = params["properties"]["blocks"]["items"]["anyOf"]
+    links = next(v for v in variants if v["properties"]["type"]["enum"] == ["links"])
+    assert links["properties"]["items"]["items"]["required"] == ["url", "label"]  # LinkItem 펼쳐짐
+
+
+def test_gemini_thought_signature_round_trip():
+    """Gemini 3는 도구 호출에 thought_signature를 붙여 주고, 다음 요청에 그대로 돌려받아야 한다."""
+    from app.llm.openai_client import from_openai_message, to_openai_messages
+    from app.schemas.approvals import dump_context, load_context
+
+    sig = {"google": {"thought_signature": "abc"}}
+    call = NS(id="c1", extra_content=sig, function=NS(name="memory_search", arguments='{"query":"커피"}'))
+    tc = from_openai_message(NS(content=None, tool_calls=[call])).tool_calls[0]
+    assert tc.extra == {"extra_content": sig}
+    msgs = [{"role": "assistant", "tool_calls": [tc]}]
+    assert to_openai_messages(msgs)[0]["tool_calls"][0]["extra_content"] == sig
+    # 승인 대기(F6)로 DB에 저장했다 꺼내도 유지
+    assert load_context(dump_context(msgs))[0]["tool_calls"][0].extra == {"extra_content": sig}
