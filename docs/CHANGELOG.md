@@ -1,6 +1,7 @@
 # 변경 기록
 
 ## 2026-12-23
+- .env.example: 기본 LLM_PROVIDER=gemini(키 없으면 가짜로 폴백), OPENAI_BASE_URL·MEMORY_AUTO_EXTRACT·GEMINI_EMBEDDING_MODEL 추가, 키 넣지 말라는 경고
 - Gemini 실제 키 검증 후 수정: 도구 스키마 평탄화(flatten_schema, 중첩 $defs 400 해결), Gemini 3 thought_signature 왕복(ToolCall.extra), 기본 모델 gemini-3.5-flash-lite(3.8-flash 무료 하루 20회). 실제 대화·기억 저장·검색 확인 (design/llm-providers-gemini-ollama-v2.md)
 
 ## 2026-12-22
