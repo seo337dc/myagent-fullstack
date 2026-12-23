@@ -1,6 +1,7 @@
 # 변경 기록
 
 ## 2026-12-23
+- Windows 로컬 실행 수정: tzdata(Windows 전용) 추가로 Asia/Seoul 시간대 오류 해결, 프로젝트 updated_at 단조 증가 시각(clock.py)으로 정렬 테스트 안정화, .claude/launch.json. pytest 151 (design/windows-local-fix-v1.md)
 - QA 체크리스트 v2: Gemini 실제 모델 테스트 순서(한도 고려 우선순위 1~4) (qa/manual-test-checklist-v2.md)
 - .env.example: 기본 LLM_PROVIDER=gemini(키 없으면 가짜로 폴백), OPENAI_BASE_URL·MEMORY_AUTO_EXTRACT·GEMINI_EMBEDDING_MODEL 추가, 키 넣지 말라는 경고
 - Gemini 실제 키 검증 후 수정: 도구 스키마 평탄화(flatten_schema, 중첩 $defs 400 해결), Gemini 3 thought_signature 왕복(ToolCall.extra), 기본 모델 gemini-3.5-flash-lite(3.8-flash 무료 하루 20회). 실제 대화·기억 저장·검색 확인 (design/llm-providers-gemini-ollama-v2.md)
